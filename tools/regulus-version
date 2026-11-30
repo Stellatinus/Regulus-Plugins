@@ -1,0 +1,9 @@
+# The Regulus release whose `regulus plugin check` CI runs on every plugin
+# directory (Stellatinus/Regulus#500), so that the manifest rules are the hub's
+# own and not a copy. One version, without a leading v, for example 0.5.0 or
+# 0.5.0-beta.1. Take the first release that contains `regulus plugin check`.
+#
+# While this names no release the step is skipped and `pluginctl check` (its
+# copy of the rules, tools/pluginctl/manifest.go) is the only manifest check.
+# When you set a version: see docs/decisions.md, "The manifest is checked by
+# Regulus", for the one change that goes with it.

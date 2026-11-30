@@ -101,6 +101,7 @@ jobs:
           set -eu
           (cd tools/pluginctl && go build -o "$RUNNER_TEMP/pluginctl" .)
           "$RUNNER_TEMP/pluginctl" check -release "$VERSION" "plugins/$ID"
+          sh scripts/regulus-plugin-check.sh "plugins/$ID"
       - name: The version is the next one of its channel
         env:
           ID: ${{ steps.tag.outputs.id }}

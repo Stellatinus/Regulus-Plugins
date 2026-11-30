@@ -87,6 +87,7 @@ jobs:
           sh scripts/test-changes.sh
           sh scripts/test-plugin-version.sh
           sh scripts/test-package-plugin.sh
+          sh scripts/test-regulus-plugin-check.sh
       - name: yanked.txt is well formed
         working-directory: tools/pluginctl
         run: go run . check-yanked ../../yanked.txt
@@ -115,6 +116,14 @@ jobs:
           # shellcheck disable=SC2086
           "$RUNNER_TEMP/pluginctl" check $dirs
           sh scripts/check-plugin-list.sh
+      - name: The manifests, with Regulus' own rules (skipped until tools/regulus-version names a release)
+        env:
+          PLUGINS: ${{ needs.changes.outputs.plugins }}
+        run: |
+          set -eu
+          dirs=$(printf '%s' "$PLUGINS" | jq -r '.[] | "plugins/" + .')
+          # shellcheck disable=SC2086
+          sh scripts/regulus-plugin-check.sh $dirs
       - name: Tests of the UI modules (node --test)
         env:
           PLUGINS: ${{ needs.changes.outputs.plugins }}

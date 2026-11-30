@@ -8,6 +8,7 @@ test:
 	sh scripts/test-changes.sh
 	sh scripts/test-plugin-version.sh
 	sh scripts/test-package-plugin.sh
+	sh scripts/test-regulus-plugin-check.sh
 	sh scripts/test-ui.sh
 
 # Manifest, README.md and CHANGELOG.md of every plugin.
@@ -15,6 +16,7 @@ check:
 	cd tools/pluginctl && go run . check $(addprefix ../../,$(wildcard plugins/*/))
 	cd tools/pluginctl && go run . check-yanked ../../yanked.txt
 	sh scripts/check-plugin-list.sh
+	sh scripts/regulus-plugin-check.sh $(wildcard plugins/*/)
 
 # Needs actionlint and shellcheck on the PATH.
 lint:
