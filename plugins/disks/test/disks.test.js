@@ -47,7 +47,7 @@ test("diskState: contested, not identifiable, absent, present", () => {
 
 test("the view shows device, disk, serial, size, identity, kind and state", () => {
   const out = html(view(ready()));
-  for (const want of ["sda", "ATA ST4000VN008", "ZA1ABC23", "3.6 TiB", "wwn:5000c500a1b2c3d4", "(WWN)", "present"]) assert.ok(out.includes(want), want);
+  for (const want of ["sda", "ATA ST4000VN008", "ZA1ABC23", "3.6 TiB", "wwn:5000c500a1b2c3d4", "Identity type", "WWN", "present"]) assert.ok(out.includes(want), want);
 });
 
 test("each disk is a card as design v3.2 draws it, with the numbers the hub has", () => {
@@ -58,6 +58,27 @@ test("each disk is a card as design v3.2 draws it, with the numbers the hub has"
   for (const want of ["sata", "ID / serial: ZA1ABC23", "First seen", "Last seen", "3.6 TiB"]) assert.ok(out.includes(want), want);
   assert.ok(html(view(ready())).includes("1 disk reported"));
   assert.ok(html(view(ready({ locale: "it" }))).includes("1 disco segnalato"));
+});
+
+test("the section head, the status pill with its dot and the four boxes follow design v3.2", () => {
+  const st = ready({ disks: { kind: "ready", items: [disk({ transport: "nvme", first_seen: "2026-11-01T10:00:00Z", last_seen: "2026-11-28T10:00:00Z" })], message: "" } });
+  const out = html(view(st));
+  // a head per part: the title, the line under it and the count on the right
+  assert.ok(out.includes('<h3 class="sec-title">Physical disks</h3>') && out.includes('class="sec-sub"'));
+  assert.ok(out.includes('<h3 class="sec-title">Moves of disks</h3>'));
+  assert.ok(out.includes("1 disk reported"));
+  // the pill has its dot, and the interface is a pill of its own
+  assert.ok(out.includes('<span class="status ok"><span class="dot"></span>present</span>'));
+  assert.ok(out.includes('<span class="pill">nvme</span>'));
+  // four boxes: size, identity type, first seen, last seen; the key is in the footer
+  assert.equal(out.split('class="disk-stat-box"').length - 1, 4);
+  assert.ok(out.includes("Identity type") && out.indexOf('class="disk-foot"') > out.indexOf("Last seen"));
+  // a disk with no identity has no type and no key
+  const none = html(view(ready({ disks: { kind: "ready", items: [disk({ identifiable: false, reason: "virtual", key: "slot:n1:sda" })], message: "" } })));
+  assert.ok(!none.includes("slot:n1:sda") && !none.includes("WWN"));
+  assert.ok(none.includes('<span class="status warn">'));
+  // Italian
+  assert.ok(html(view(ready({ locale: "it" }))).includes("Tipo di identità"));
 });
 
 test("nothing the hub does not have is drawn: no temperature, wear, hours, health or test buttons", () => {
