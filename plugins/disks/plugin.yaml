@@ -8,7 +8,7 @@
 # refuses unknown keys. The commented ones are in the design
 # (docs/plugins/store.md in Regulus) and are not accepted yet.
 id: disks
-version: 0.1.0-alpha.1
+version: 0.2.0-alpha.1
 name: Disks
 description: Physical disks of each server, their identity and their moves between servers.
 api: 1

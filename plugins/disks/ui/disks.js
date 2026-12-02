@@ -50,6 +50,7 @@ export const TEXTS = {
     "count.one": "1 disk reported",
     "count.other": "{count} disks reported",
     "card.serial": "ID / serial",
+    "card.identityType": "Identity type",
     "card.firstSeen": "First seen",
     "card.lastSeen": "Last seen",
     "smart.title": "S.M.A.R.T.",
@@ -96,6 +97,7 @@ export const TEXTS = {
     "count.one": "1 disco segnalato",
     "count.other": "{count} dischi segnalati",
     "card.serial": "ID / seriale",
+    "card.identityType": "Tipo di identità",
     "card.firstSeen": "Visto la prima volta",
     "card.lastSeen": "Visto l'ultima volta",
     "smart.title": "S.M.A.R.T.",
@@ -183,22 +185,31 @@ export function diskState(disk, node) {
 
 const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat().filter((k) => k !== null && k !== undefined && k !== false) });
 
-function section(state, title, body) {
-  return h("section", { class: "panel" }, h("h3", {}, title), ...body);
+// A part of the tab with the section head of design v3.2 (`ws-section-head`): a
+// small upper-case title, an optional line under it, and a count on the right.
+function section(title, sub, count, body) {
+  return h(
+    "section",
+    { class: "panel" },
+    h("div", { class: "sec-head" }, h("div", {}, h("h3", { class: "sec-title" }, title), sub ? h("p", { class: "sec-sub" }, sub) : null), count ? h("span", { class: "mono faint small" }, count) : null),
+    ...body,
+  );
 }
 
 // One disk as a card, as design v3.2 draws it (docs/design-system/regulus-console-v3.2.html
-// in Regulus): the device and how it is attached, the model, the serial, the
-// state, and the numbers the hub has. The numbers the design also shows (used
-// space, temperature, wear, hours, reallocated sectors, the test buttons) are
-// not here: the hub has none of them (S.M.A.R.T., Regulus#149).
+// in Regulus, `.disk-card`): the device and how it is attached, the model, the
+// serial and the state; a row of four boxes; and a footer. The boxes hold what
+// the hub has (size, kind of identity, first and last seen); the design's used
+// space, temperature, wear, hours, reallocated sectors and its test buttons are
+// not here: the hub has none of them (S.M.A.R.T., Regulus#149) and no node
+// takes commands. The identity key takes the place of the buttons' row.
 function diskCard(state, disk) {
   const L = state.locale;
   const st = diskState(disk, state.node);
   const stateText = st.vars.reasonKey ? t(L, st.key, { reason: t(L, st.vars.reasonKey) }) : t(L, st.key, st.vars);
   const model = [disk.vendor, disk.model].filter(Boolean).join(" ") || "-";
   const kind = KINDS.includes(disk.kind) ? t(L, `kind.${disk.kind}`) : String(disk.kind ?? "");
-  const stat = (label, value) => h("div", { class: "disk-stat" }, h("div", { class: "disk-stat-label" }, label), h("div", { class: "disk-stat-val" }, value));
+  const stat = (label, value) => h("div", { class: "disk-stat-box" }, h("div", { class: "disk-stat-label" }, label), h("div", { class: "disk-stat-val" }, value));
   return h(
     "article",
     { class: "disk-card" },
@@ -207,36 +218,28 @@ function diskCard(state, disk) {
       { class: "disk-head" },
       h(
         "div",
-        {},
-        h("div", { class: "disk-device" }, h("span", { class: "mono strong" }, String(disk.device ?? "")), disk.transport ? h("span", { class: "pill" }, String(disk.transport)) : null),
+        { class: "disk-id" },
+        h("div", { class: "disk-device" }, h("span", { class: "disk-name mono" }, String(disk.device ?? "")), disk.transport ? h("span", { class: "pill" }, String(disk.transport)) : null),
         h("div", { class: "disk-model" }, model),
-        h("div", { class: "mono muted small" }, `${t(L, "card.serial")}: ${disk.serial || "-"}`),
+        h("div", { class: "disk-serial mono" }, `${t(L, "card.serial")}: ${disk.serial || "-"}`),
       ),
-      h("span", { class: `status ${st.cls}` }, stateText),
+      h("span", { class: `status ${st.cls}` }, h("span", { class: "dot" }), stateText),
     ),
     h(
       "div",
-      { class: "disk-stats" },
+      { class: "disk-metrics-grid" },
       stat(t(L, "column.size"), disk.size_bytes ? formatBytes(disk.size_bytes) : "-"),
+      stat(t(L, "card.identityType"), disk.identifiable ? kind : "-"),
       stat(t(L, "card.firstSeen"), disk.first_seen ? formatWhen(disk.first_seen, L) : "-"),
       stat(t(L, "card.lastSeen"), disk.last_seen ? formatWhen(disk.last_seen, L) : "-"),
     ),
     h(
       "div",
-      { class: "small" },
-      h("span", { class: "muted" }, `${t(L, "column.identity")}: `),
-      disk.identifiable ? [h("span", { class: "mono" }, String(disk.key ?? "")), " ", h("span", { class: "muted" }, `(${kind})`)] : "-",
+      { class: "disk-foot" },
+      h("span", { class: "disk-stat-label" }, t(L, "column.identity")),
+      disk.identifiable ? h("span", { class: "mono key" }, String(disk.key ?? "")) : h("span", { class: "muted" }, "-"),
     ),
   );
-}
-
-function disksGrid(state) {
-  const L = state.locale;
-  const n = state.disks.items.length;
-  return [
-    h("p", { class: "muted mono small" }, n === 1 ? t(L, "count.one") : t(L, "count.other", { count: n })),
-    h("div", { class: "disks-grid" }, ...state.disks.items.map((d) => diskCard(state, d))),
-  ];
 }
 
 // What S.M.A.R.T. will show is drawn in the design; the data does not exist yet.
@@ -258,7 +261,7 @@ function movesTable(state, mine) {
       h("td", { class: "mono" }, String(m.to ?? "")),
     ),
   );
-  return h("table", { class: "cards" }, h("thead", {}, h("tr", {}, ...heads)), h("tbody", {}, ...rows));
+  return h("div", { class: "table-wrap" }, h("table", { class: "cards" }, h("thead", {}, h("tr", {}, ...heads)), h("tbody", {}, ...rows)));
 }
 
 // view turns the state into the tree to draw. No data is ever markup.
@@ -266,24 +269,31 @@ export function view(state) {
   const L = state.locale;
   if (!state.ready) return h("main", {}, h("p", { class: "muted", role: "status" }, t(L, "waiting")));
 
-  const body = [h("p", { class: "muted" }, t(L, "intro"))];
   const d = state.disks;
-  if (d.kind === "loading") body.push(h("p", { role: "status" }, t(L, "loading")));
+  const body = [];
+  let count = null;
+  if (d.kind === "loading") body.push(h("p", { class: "muted", role: "status" }, t(L, "loading")));
   else if (d.kind === "forbidden") body.push(h("p", { role: "alert" }, t(L, "forbidden")));
   else if (d.kind === "error") body.push(h("p", { role: "alert" }, t(L, "loadError", { message: d.message })));
-  else if (d.items.length === 0) body.push(h("p", {}, t(L, "none")));
-  else body.push(...disksGrid(state), smartNote(state));
+  else if (d.items.length === 0) body.push(h("p", { class: "muted" }, t(L, "none")));
+  else {
+    const n = d.items.length;
+    count = n === 1 ? t(L, "count.one") : t(L, "count.other", { count: n });
+    body.push(h("div", { class: "disks-grid" }, ...d.items.map((x) => diskCard(state, x))), smartNote(state));
+  }
+  const parts = [section(t(L, "title"), t(L, "intro"), count, body)];
 
   const m = state.moves;
-  body.push(h("h4", {}, t(L, "moves.title")));
-  if (m.kind === "loading") body.push(h("p", { role: "status" }, t(L, "moves.loading")));
-  else if (m.kind === "forbidden") body.push(h("p", { role: "alert" }, t(L, "forbidden")));
-  else if (m.kind === "error") body.push(h("p", { role: "alert" }, t(L, "moves.loadError", { message: m.message })));
+  const movesBody = [];
+  if (m.kind === "loading") movesBody.push(h("p", { class: "muted", role: "status" }, t(L, "moves.loading")));
+  else if (m.kind === "forbidden") movesBody.push(h("p", { role: "alert" }, t(L, "forbidden")));
+  else if (m.kind === "error") movesBody.push(h("p", { role: "alert" }, t(L, "moves.loadError", { message: m.message })));
   else {
     const mine = m.items.filter((x) => x.from === state.node || x.to === state.node);
-    body.push(mine.length === 0 ? h("p", {}, t(L, "moves.none")) : movesTable(state, mine));
+    movesBody.push(mine.length === 0 ? h("p", { class: "muted" }, t(L, "moves.none")) : movesTable(state, mine));
   }
-  return h("main", {}, section(state, t(L, "title"), body));
+  parts.push(section(t(L, "moves.title"), null, null, movesBody));
+  return h("main", {}, ...parts);
 }
 
 // html serializes a tree with every text escaped. The frame does not use it
@@ -412,25 +422,45 @@ export function toDom(doc, node) {
 // dashboard's dark theme as the fallback.
 export const STYLE = `
 :root { color-scheme: dark light; }
-body { margin: 0; padding: 0 2px 8px; font: 14px/1.45 var(--f-body, system-ui, sans-serif); color: var(--ink, #e6e8ee); background: transparent; }
-h3 { font-size: 15px; margin: 4px 0 6px; } h4 { font-size: 13px; margin: 18px 0 6px; }
-p { margin: 6px 0; } .muted { color: var(--muted, #98a0b3); }
-.mono { font-family: var(--f-mono, ui-monospace, monospace); font-size: 12.5px; word-break: break-all; }
-table { width: 100%; border-collapse: collapse; margin: 6px 0; }
-.small { font-size: 12px; } .strong { font-weight: 700; font-size: 14.5px; }
-.disks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 8px 0; }
-.disk-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--line, #2a2f3d); border-radius: 14px; background: var(--surface, transparent); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 2px 2px 10px; font: 14px/1.45 var(--f-body, 'Inter', system-ui, sans-serif); color: var(--ink, #eef0f5); background: transparent; }
+main { display: flex; flex-direction: column; gap: 28px; }
+p { margin: 6px 0; } .muted { color: var(--muted, #9aa3b5); } .faint { color: var(--faint, #70798d); }
+.mono { font-family: var(--f-mono, 'JetBrains Mono', ui-monospace, monospace); word-break: break-all; }
+.small { font-size: 11.5px; }
+.sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.sec-title { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; color: var(--faint, #70798d); }
+.sec-sub { margin: 3px 0 0; font-size: 12px; color: var(--muted, #9aa3b5); }
+.disks-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.disk-card { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 18px 20px; border: 1px solid var(--line, rgba(255,255,255,0.08)); border-radius: 16px; background: var(--surface, #161920); box-shadow: var(--shadow-card, 0 10px 28px -14px rgba(0,0,0,0.5)), inset 0 1px 0 color-mix(in srgb, var(--ink, #fff) 4%, transparent); }
 .disk-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.disk-device { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .disk-model { margin-top: 3px; color: var(--muted, #98a0b3); }
-.pill { padding: 0 8px; border-radius: 999px; border: 1px solid var(--line, #2a2f3d); font-size: 11.5px; color: var(--muted, #98a0b3); }
-.disk-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.disk-stat { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line, #2a2f3d); }
-.disk-stat-label { font-size: 11px; color: var(--muted, #98a0b3); } .disk-stat-val { font-size: 13px; margin-top: 2px; word-break: break-word; }
-.note { margin: 12px 0; padding: 10px 12px; border: 1px dashed var(--line, #2a2f3d); border-radius: 12px; } .note p { margin: 4px 0 0; }
-th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line, #2a2f3d); vertical-align: top; }
-th { font-weight: 600; color: var(--muted, #98a0b3); font-size: 12px; }
-.status { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--sev, var(--line, #2a2f3d)); color: var(--sev, var(--ink, #e6e8ee)); }
-.status.ok { --sev: var(--ok, #3ecf8e); } .status.warn { --sev: var(--warn, #f5a524); } .status.off { --sev: var(--off, #8a90a2); }
+.disk-id { min-width: 0; }
+.disk-device { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.disk-name { font-size: 14.5px; font-weight: 700; color: var(--ink, #eef0f5); }
+.disk-model { margin-top: 3px; font-size: 12.5px; color: var(--muted, #9aa3b5); }
+.disk-serial { margin-top: 2px; font-size: 10.5px; color: var(--faint, #70798d); }
+.pill { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 7px; font: 500 11px var(--f-mono, ui-monospace, monospace); --c: var(--chart-disk, var(--info, #22d3ee)); color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 26%, transparent); }
+.status { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 500; flex-shrink: 0; max-width: 60%; text-align: left; color: var(--sev); background: color-mix(in srgb, var(--sev) 10%, transparent); border: 1px solid color-mix(in srgb, var(--sev) 22%, transparent); }
+.status .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sev); flex-shrink: 0; }
+.status.ok { --sev: var(--ok, #34d399); } .status.warn { --sev: var(--warn, #fbbf24); } .status.off { --sev: var(--off, #8a90a2); }
+.status.ok .dot { animation: pulse 2.6s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .status.ok .dot { animation: none; } }
+.disk-metrics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.disk-stat-box { min-width: 0; padding: 9px 10px; border-radius: 10px; background: var(--surface-deep, #11141b); border: 1px solid color-mix(in srgb, var(--ink, #fff) 6%, transparent); }
+.disk-stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--faint, #70798d); }
+.disk-stat-val { margin-top: 3px; font: 600 12.5px var(--f-mono, ui-monospace, monospace); color: var(--ink, #eef0f5); word-break: break-word; }
+.disk-foot { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--ink, #fff) 6%, transparent); }
+.disk-foot .key { font-size: 11.5px; color: var(--muted, #9aa3b5); }
+.note { margin: 16px 0 0; padding: 12px 14px; border: 1px dashed var(--line-2, rgba(255,255,255,0.16)); border-radius: 12px; background: var(--surface-deep, #11141b); font-size: 12px; } .note p { margin: 4px 0 0; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line, rgba(255,255,255,0.08)); border-radius: 14px; background: var(--surface, #161920); }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line, rgba(255,255,255,0.08)); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+th { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--faint, #70798d); white-space: nowrap; }
+td.mono { font-size: 11.5px; word-break: normal; overflow-wrap: anywhere; white-space: nowrap; }
+@media (max-width: 960px) { .disks-grid { grid-template-columns: 1fr; } .disk-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .disk-card { padding: 16px; } .disk-head { flex-direction: column; } .status { max-width: 100%; } }
 `;
 
 // mount binds the state machine to a browser frame. It is the only place that
