@@ -86,8 +86,8 @@ test("nothing the hub does not have is drawn: no temperature, wear, hours, healt
   for (const invented of ["°C", "PASSED", "Temp", "Wear", "Hours", "Reallocated", "<button", "Test"]) assert.ok(!out.includes(invented), invented);
   // One note says why, once, in both languages.
   assert.equal(out.split('role="note"').length - 1, 1);
-  assert.ok(out.includes("S.M.A.R.T.") && out.includes("Regulus#149"));
-  assert.ok(html(view(ready({ locale: "it" }))).includes("non si mostra nulla invece di un valore inventato"));
+  assert.ok(out.includes("S.M.A.R.T.") && out.includes("not reported yet"));
+  assert.ok(html(view(ready({ locale: "it" }))).includes("non ha ancora segnalato"));
   // No note when there is no disk to talk about.
   assert.ok(!html(view(ready({ disks: { kind: "ready", items: [], message: "" } }))).includes("S.M.A.R.T."));
 });
@@ -139,7 +139,7 @@ function harness() {
 }
 const init = (over = {}) => ({ regulus: PROTOCOL, type: "init", locale: "it", theme: { "--ink": "#fff" }, context: { node: "n1" }, ...over });
 
-test("start says ready; init asks for the disks of the node and for the moves", () => {
+test("start says ready; init asks for the disks, moves, and health of the node", () => {
   const { app, sent } = harness();
   app.start();
   assert.deepEqual(sent, [{ regulus: 1, type: "ready" }]);
@@ -147,6 +147,7 @@ test("start says ready; init asks for the disks of the node and for the moves", 
   assert.deepEqual(sent.slice(1), [
     { regulus: 1, type: "request", id: 1, op: "inventory.disks", params: { node: "n1" } },
     { regulus: 1, type: "request", id: 2, op: "inventory.disk_moves", params: { limit: MOVES_LIMIT } },
+    { regulus: 1, type: "request", id: 3, op: "inventory.disk_health", params: { node: "n1" } },
   ]);
   assert.equal(app.state.locale, "it");
   assert.deepEqual(app.state.theme, { "--ink": "#fff" });
@@ -157,9 +158,41 @@ test("responses fill the state: whole route JSON or a bare list", () => {
   app.receive(init());
   app.receive({ regulus: 1, type: "response", id: 1, ok: true, data: { agent: "n1", disks: [disk()] } });
   app.receive({ regulus: 1, type: "response", id: 2, ok: true, data: [] });
+  app.receive({ regulus: 1, type: "response", id: 3, ok: true, data: { agent: "n1", state: "ok", disks: [] } });
   assert.equal(app.state.disks.kind, "ready");
   assert.equal(app.state.disks.items.length, 1);
   assert.equal(app.state.moves.kind, "ready");
+  assert.equal(app.state.health.kind, "ready");
+});
+
+test("S.M.A.R.T. health verdict and metrics render on the disk card and hide the note", () => {
+  const st = ready({
+    health: {
+      kind: "ready",
+      message: "",
+      data: {
+        agent: "n1",
+        state: "ok",
+        disks: [
+          {
+            key: "wwn:5000c500a1b2c3d4",
+            device: "sda",
+            status: "ok",
+            verdict: "passed",
+            values: [
+              { metric: "temperature_celsius", source: "smartctl:temperature.current", raw: 34 },
+              { metric: "percentage_used", source: "ata:devstat.percentage_used", raw: 9 },
+              { metric: "power_on_hours", source: "smartctl:power_on_time.hours", raw: 1200 },
+              { metric: "reallocated_sectors", source: "ata:5", raw: 0 },
+            ],
+          },
+        ],
+      },
+    },
+  });
+  const out = html(view(st));
+  for (const want of ["Healthy (PASSED)", "34 °C", "9%", "1200 h"]) assert.ok(out.includes(want), want);
+  assert.ok(!out.includes('role="note"'));
 });
 
 test("403 and forbidden are shown as no permission; other errors as errors; odd data as an error", () => {
@@ -191,11 +224,11 @@ test("a second init (another node) drops answers still in flight", () => {
   const { app, sent } = harness();
   app.receive(init({ context: { node: "n1" } }));
   app.receive(init({ context: { node: "n2" } }));
-  assert.equal(sent.at(-2).params.node, "n2");
+  assert.equal(sent.at(-3).params.node, "n2");
   // the answer to the first request (id 1) must not be drawn for n2
   assert.equal(app.receive({ regulus: 1, type: "response", id: 1, ok: true, data: [disk({ device: "OLD" })] }), false);
   assert.equal(app.state.disks.kind, "loading");
-  assert.equal(app.receive({ regulus: 1, type: "response", id: 3, ok: true, data: [] }), true);
+  assert.equal(app.receive({ regulus: 1, type: "response", id: 4, ok: true, data: [] }), true);
 });
 
 test("theme messages replace the theme; only plain custom properties pass", () => {
