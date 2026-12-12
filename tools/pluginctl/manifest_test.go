@@ -56,7 +56,8 @@ func TestManifestRules(t *testing.T) {
 		{"node tab with another language", strings.Replace(uiTab("disks", "Disks", ""), "        en: Disks\n", "        en: Disks\n        fr: Disques\n", 1), "field fr not found"},
 		{"two node tabs", uiTab("disks", "Disks", "") + "    node_tab:\n      id: two\n", "already defined"},
 		{"permission without the id", strings.Replace(goodManifest, "hello-world.greet", "other.greet", 1), "must start with the plugin id"},
-		{"permission without description", strings.Replace(goodManifest, "Say hello.", "''", 1), "needs a description"},
+		{"permission without description", strings.Replace(goodManifest, "Say hello.", "''", 1), "needs an English description"},
+		{"bilingual description", strings.Replace(goodManifest, "Say hello.", "\n      en: Say hello.\n      it: Saluta.", 1), ""},
 		{"permission twice", goodManifest + "  - id: hello-world.greet\n    description: again\n", "listed twice"},
 		{"provides is accepted", goodManifest + "provides:\n  - hello.greet@1\n", ""},
 	}
