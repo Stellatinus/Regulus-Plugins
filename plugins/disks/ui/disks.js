@@ -54,7 +54,20 @@ export const TEXTS = {
     "card.firstSeen": "First seen",
     "card.lastSeen": "Last seen",
     "smart.title": "S.M.A.R.T.",
-    "smart.body": "Health, temperature, wear and hours of use need S.M.A.R.T. data that the agent does not collect yet (Regulus#149), so nothing is shown for them rather than an invented value. The tests (short, extended, integrity) wait for commands to nodes, which Regulus does not have yet.",
+    "smart.body": "Health, temperature, wear and hours of use need S.M.A.R.T. data that the server has not reported yet.",
+    "smart.passed": "Healthy (PASSED)",
+    "smart.failed": "S.M.A.R.T. FAILED",
+    "smart.standby": "Standby",
+    "smart.noSmart": "No S.M.A.R.T.",
+    "smart.error": "S.M.A.R.T. error",
+    "smart.temp": "Temperature",
+    "smart.wear": "Wear",
+    "smart.hours": "Power-on hours",
+    "smart.reallocated": "Reallocated sectors",
+    "smart.state.not_granted": "S.M.A.R.T. reading is not enabled on this server (systemctl enable --now regulus-agent-smart.path).",
+    "smart.state.smartctl_missing": "smartmontools is not installed on this server.",
+    "smart.state.no_helper": "The S.M.A.R.T. helper unit is not installed (run regulus host-sync).",
+    "smart.state.helper_failed": "The S.M.A.R.T. helper failed: {message}",
     "kind.wwn": "WWN",
     "kind.eui64": "EUI-64",
     "kind.nguid": "NGUID",
@@ -101,7 +114,20 @@ export const TEXTS = {
     "card.firstSeen": "Visto la prima volta",
     "card.lastSeen": "Visto l'ultima volta",
     "smart.title": "S.M.A.R.T.",
-    "smart.body": "Salute, temperatura, usura e ore di funzionamento richiedono dati S.M.A.R.T. che l'agente non raccoglie ancora (Regulus#149): per questo non si mostra nulla invece di un valore inventato. I test (rapido, esteso, integrità) aspettano i comandi ai nodi, che Regulus non ha ancora.",
+    "smart.body": "Salute, temperatura, usura e ore di funzionamento richiedono dati S.M.A.R.T. che il server non ha ancora segnalato.",
+    "smart.passed": "In salute (PASSED)",
+    "smart.failed": "S.M.A.R.T. NON SUPERATO",
+    "smart.standby": "Standby",
+    "smart.noSmart": "Nessun S.M.A.R.T.",
+    "smart.error": "Errore S.M.A.R.T.",
+    "smart.temp": "Temperatura",
+    "smart.wear": "Usura",
+    "smart.hours": "Ore di accensione",
+    "smart.reallocated": "Settori riallocati",
+    "smart.state.not_granted": "La lettura S.M.A.R.T. non è abilitata su questo server (systemctl enable --now regulus-agent-smart.path).",
+    "smart.state.smartctl_missing": "smartmontools non è installato su questo server.",
+    "smart.state.no_helper": "La unit helper S.M.A.R.T. non è installata (esegui regulus host-sync).",
+    "smart.state.helper_failed": "L'helper S.M.A.R.T. ha restituito un errore: {message}",
     "kind.wwn": "WWN",
     "kind.eui64": "EUI-64",
     "kind.nguid": "NGUID",
@@ -203,6 +229,63 @@ function section(title, sub, count, body) {
 // space, temperature, wear, hours, reallocated sectors and its test buttons are
 // not here: the hub has none of them (S.M.A.R.T., Regulus#149) and no node
 // takes commands. The identity key takes the place of the buttons' row.
+function findSmartDisk(state, disk) {
+  const disks = state.health && state.health.kind === "ready" && state.health.data && Array.isArray(state.health.data.disks) ? state.health.data.disks : null;
+  if (!disks) return null;
+  if (disk.identifiable && disk.key) {
+    const byKey = disks.find((s) => s.key === disk.key);
+    if (byKey) return byKey;
+  }
+  return disks.find((s) => s.device === disk.device) || null;
+}
+
+function smartVal(sd, metric) {
+  if (!sd || !Array.isArray(sd.values)) return null;
+  return sd.values.find((v) => v.metric === metric) || null;
+}
+
+function smartSection(state, sd) {
+  const L = state.locale;
+  let badgeCls = "off";
+  let badgeText = t(L, "smart.noSmart");
+  if (sd.status === "ok") {
+    if (sd.verdict === "passed") {
+      badgeCls = "ok";
+      badgeText = t(L, "smart.passed");
+    } else if (sd.verdict === "failed") {
+      badgeCls = "warn";
+      badgeText = t(L, "smart.failed");
+    }
+  } else if (sd.status === "standby") {
+    badgeText = t(L, "smart.standby");
+  } else if (sd.status === "error") {
+    badgeCls = "warn";
+    badgeText = t(L, "smart.error");
+  }
+  const temp = smartVal(sd, "temperature_celsius");
+  const pctUsed = smartVal(sd, "percentage_used");
+  const wearLvl = smartVal(sd, "wear_leveling");
+  const hours = smartVal(sd, "power_on_hours");
+  const realloc = smartVal(sd, "reallocated_sectors");
+  const wearText = pctUsed ? `${pctUsed.raw}%` : wearLvl && wearLvl.normalized ? `${wearLvl.normalized}/100` : "-";
+  const stat = (label, value) => h("div", { class: "disk-smart-box" }, h("div", { class: "disk-stat-label" }, label), h("div", { class: "disk-stat-val" }, value));
+  return h(
+    "div",
+    { class: "disk-smart" },
+    h("div", { class: "disk-smart-head" }, h("span", { class: "disk-stat-label" }, t(L, "smart.title")), h("span", { class: `status ${badgeCls}` }, h("span", { class: "dot" }), badgeText)),
+    sd.status === "ok"
+      ? h(
+          "div",
+          { class: "disk-metrics-grid" },
+          stat(t(L, "smart.temp"), temp ? `${temp.raw} °C` : "-"),
+          stat(t(L, "smart.wear"), wearText),
+          stat(t(L, "smart.hours"), hours ? `${hours.raw} h` : "-"),
+          stat(t(L, "smart.reallocated"), realloc ? String(realloc.raw) : "-"),
+        )
+      : null,
+  );
+}
+
 function diskCard(state, disk) {
   const L = state.locale;
   const st = diskState(disk, state.node);
@@ -210,6 +293,7 @@ function diskCard(state, disk) {
   const model = [disk.vendor, disk.model].filter(Boolean).join(" ") || "-";
   const kind = KINDS.includes(disk.kind) ? t(L, `kind.${disk.kind}`) : String(disk.kind ?? "");
   const stat = (label, value) => h("div", { class: "disk-stat-box" }, h("div", { class: "disk-stat-label" }, label), h("div", { class: "disk-stat-val" }, value));
+  const sd = findSmartDisk(state, disk);
   return h(
     "article",
     { class: "disk-card" },
@@ -233,6 +317,7 @@ function diskCard(state, disk) {
       stat(t(L, "card.firstSeen"), disk.first_seen ? formatWhen(disk.first_seen, L) : "-"),
       stat(t(L, "card.lastSeen"), disk.last_seen ? formatWhen(disk.last_seen, L) : "-"),
     ),
+    sd ? smartSection(state, sd) : null,
     h(
       "div",
       { class: "disk-foot" },
@@ -242,10 +327,17 @@ function diskCard(state, disk) {
   );
 }
 
-// What S.M.A.R.T. will show is drawn in the design; the data does not exist yet.
+// smartNote explains why S.M.A.R.T. data is absent when the server is not reporting it.
 function smartNote(state) {
   const L = state.locale;
-  return h("div", { class: "note", role: "note" }, h("strong", {}, t(L, "smart.title")), h("p", { class: "muted" }, t(L, "smart.body")));
+  const hd = state.health && state.health.kind === "ready" ? state.health.data : null;
+  if (hd && hd.state === "ok") return null;
+  let body = t(L, "smart.body");
+  if (hd && hd.state && hd.state !== "not_reported") {
+    const k = `smart.state.${hd.state}`;
+    if (TEXTS.en[k]) body = t(L, k, { message: hd.message || "" });
+  }
+  return h("div", { class: "note", role: "note" }, h("strong", {}, t(L, "smart.title")), h("p", { class: "muted" }, body));
 }
 
 function movesTable(state, mine) {
@@ -331,7 +423,7 @@ export function sanitizeTheme(theme) {
 const idle = () => ({ kind: "loading", items: [], message: "" });
 
 export function initialState() {
-  return { ready: false, locale: "en", node: "", theme: {}, disks: idle(), moves: idle() };
+  return { ready: false, locale: "en", node: "", theme: {}, disks: idle(), moves: idle(), health: idle() };
 }
 
 function failure(error) {
@@ -377,9 +469,10 @@ export function createApp({ post }) {
           // A new node (or a second init) drops what is still in flight: a
           // late answer for another node must never be drawn here.
           pending = new Map();
-          state = { ready: true, locale: normalizeLocale(msg.locale), node, theme: sanitizeTheme(msg.theme), disks: idle(), moves: idle() };
+          state = { ready: true, locale: normalizeLocale(msg.locale), node, theme: sanitizeTheme(msg.theme), disks: idle(), moves: idle(), health: idle() };
           request("inventory.disks", { node }, "disks", "disks");
           request("inventory.disk_moves", { limit: MOVES_LIMIT }, "moves", "moves");
+          request("inventory.disk_health", { node }, "health", null);
           return true;
         }
         case "theme":
@@ -390,8 +483,12 @@ export function createApp({ post }) {
           if (!p) return false;
           pending.delete(msg.id);
           if (msg.ok === true) {
-            const items = listOf(msg.data, p.listField);
-            state = { ...state, [p.field]: items ? { kind: "ready", items, message: "" } : failure({ message: "unexpected answer" }) };
+            if (p.listField === null) {
+              state = { ...state, [p.field]: msg.data && typeof msg.data === "object" ? { kind: "ready", data: msg.data, message: "" } : failure({ message: "unexpected answer" }) };
+            } else {
+              const items = listOf(msg.data, p.listField);
+              state = { ...state, [p.field]: items ? { kind: "ready", items, message: "" } : failure({ message: "unexpected answer" }) };
+            }
           } else {
             state = { ...state, [p.field]: failure(msg.error) };
           }
@@ -450,6 +547,9 @@ p { margin: 6px 0; } .muted { color: var(--muted, #9aa3b5); } .faint { color: va
 .disk-stat-box { min-width: 0; padding: 9px 10px; border-radius: 10px; background: var(--surface-deep, #11141b); border: 1px solid color-mix(in srgb, var(--ink, #fff) 6%, transparent); }
 .disk-stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--faint, #70798d); }
 .disk-stat-val { margin-top: 3px; font: 600 12.5px var(--f-mono, ui-monospace, monospace); color: var(--ink, #eef0f5); word-break: break-word; }
+.disk-smart { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--ink, #fff) 6%, transparent); }
+.disk-smart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.disk-smart-box { min-width: 0; padding: 8px 10px; border-radius: 10px; background: var(--surface-deep, #11141b); border: 1px solid color-mix(in srgb, var(--ink, #fff) 6%, transparent); }
 .disk-foot { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--ink, #fff) 6%, transparent); }
 .disk-foot .key { font-size: 11.5px; color: var(--muted, #9aa3b5); }
 .note { margin: 16px 0 0; padding: 12px 14px; border: 1px dashed var(--line-2, rgba(255,255,255,0.16)); border-radius: 12px; background: var(--surface-deep, #11141b); font-size: 12px; } .note p { margin: 4px 0 0; }
