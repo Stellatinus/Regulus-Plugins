@@ -31,7 +31,7 @@ type manifest struct {
 	ID          string       `yaml:"id"`
 	Version     string       `yaml:"version"`
 	Name        string       `yaml:"name"`
-	Description string       `yaml:"description"`
+	Description i18nText     `yaml:"description"`
 	API         uint32       `yaml:"api"`
 	Requires    string       `yaml:"requires"`
 	Components  components   `yaml:"components"`
@@ -68,9 +68,45 @@ type tabTitle struct {
 	IT string `yaml:"it"`
 }
 
+type i18nText struct {
+	EN string `yaml:"en" json:"en"`
+	IT string `yaml:"it,omitempty" json:"it,omitempty"`
+}
+
+func (t *i18nText) UnmarshalYAML(value *yaml.Node) error {
+	if value.Kind == yaml.ScalarNode {
+		var s string
+		if err := value.Decode(&s); err != nil {
+			return err
+		}
+		t.EN = s
+		return nil
+	}
+	if value.Kind != yaml.MappingNode {
+		return errors.New("must be a string or a {en, it} map")
+	}
+	for i := 0; i+1 < len(value.Content); i += 2 {
+		k := value.Content[i].Value
+		v := value.Content[i+1]
+		switch k {
+		case "en":
+			if err := v.Decode(&t.EN); err != nil {
+				return err
+			}
+		case "it":
+			if err := v.Decode(&t.IT); err != nil {
+				return err
+			}
+		default:
+			return fmt.Errorf("unknown language %q (expected en or it)", k)
+		}
+	}
+	return nil
+}
+
 type permission struct {
-	ID          string `yaml:"id" json:"id"`
-	Description string `yaml:"description" json:"description"`
+	ID          string   `yaml:"id" json:"id"`
+	Description i18nText `yaml:"description" json:"description"`
 }
 
 var (
@@ -175,8 +211,8 @@ func (m manifest) validate() error {
 			return fmt.Errorf("permission %q is listed twice", p.ID)
 		}
 		seen[p.ID] = true
-		if strings.TrimSpace(p.Description) == "" {
-			return fmt.Errorf("permission %q needs a description: it is what the administrator reads before allowing it", p.ID)
+		if strings.TrimSpace(p.Description.EN) == "" {
+			return fmt.Errorf("permission %q needs an English description: it is what the administrator reads before allowing it", p.ID)
 		}
 	}
 	return nil

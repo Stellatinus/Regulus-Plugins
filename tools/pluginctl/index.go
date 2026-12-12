@@ -30,28 +30,35 @@ type index struct {
 }
 
 type indexPlugin struct {
-	ID          string         `json:"id"`
-	Name        string         `json:"name"`
-	Description string         `json:"description,omitempty"`
-	Kind        string         `json:"kind,omitempty"`
-	Audience    string         `json:"audience"`
-	Homepage    string         `json:"homepage"`
-	Versions    []indexVersion `json:"versions"`
+	ID              string         `json:"id"`
+	Name            string         `json:"name"`
+	Description     string         `json:"description,omitempty"`
+	DescriptionI18n *i18nText      `json:"description_i18n,omitempty"`
+	Kind            string         `json:"kind,omitempty"`
+	Audience        string         `json:"audience"`
+	Homepage        string         `json:"homepage"`
+	Versions        []indexVersion `json:"versions"`
+}
+
+type indexPermission struct {
+	ID              string    `json:"id"`
+	Description     string    `json:"description"`
+	DescriptionI18n *i18nText `json:"description_i18n,omitempty"`
 }
 
 type indexVersion struct {
-	Version     string       `json:"version"`
-	Channel     string       `json:"channel"`
-	ReleasedAt  string       `json:"released_at"`
-	API         uint32       `json:"api"`
-	Requires    string       `json:"requires"`
-	Components  []string     `json:"components"`
-	Provides    []string     `json:"provides"`
-	Needs       []need       `json:"needs"`
-	Permissions []permission `json:"permissions"`
-	Artifacts   []artifact   `json:"artifacts"`
-	Yanked      bool         `json:"yanked"`
-	YankReason  string       `json:"yank_reason,omitempty"`
+	Version     string            `json:"version"`
+	Channel     string            `json:"channel"`
+	ReleasedAt  string            `json:"released_at"`
+	API         uint32            `json:"api"`
+	Requires    string            `json:"requires"`
+	Components  []string          `json:"components"`
+	Provides    []string          `json:"provides"`
+	Needs       []need            `json:"needs"`
+	Permissions []indexPermission `json:"permissions"`
+	Artifacts   []artifact        `json:"artifacts"`
+	Yanked      bool              `json:"yanked"`
+	YankReason  string            `json:"yank_reason,omitempty"`
 }
 
 type need struct {
@@ -178,18 +185,24 @@ func buildIndex(o buildOptions) (index, error) {
 			return arts[i].OS+"/"+arts[i].Arch < arts[j].OS+"/"+arts[j].Arch
 		})
 
+		perms := make([]indexPermission, 0, len(fm.Permissions))
+		for _, p := range fm.Permissions {
+			ip := indexPermission{ID: p.ID, Description: p.Description.EN}
+			if p.Description.IT != "" {
+				t := p.Description
+				ip.DescriptionI18n = &t
+			}
+			perms = append(perms, ip)
+		}
 		iv := indexVersion{
 			Version: verText, Channel: v.channel(), ReleasedAt: r.Published,
 			API: fm.API, Requires: fm.Requires,
 			Components: componentNames(fm.Components),
 			Provides:   nonNil(fm.Provides),
-			Needs:      fm.Needs, Permissions: fm.Permissions, Artifacts: arts,
+			Needs:      fm.Needs, Permissions: perms, Artifacts: arts,
 		}
 		if iv.Needs == nil {
 			iv.Needs = []need{}
-		}
-		if iv.Permissions == nil {
-			iv.Permissions = []permission{}
 		}
 		if reason, ok := o.yanked[id+" "+verText]; ok {
 			iv.Yanked, iv.YankReason = true, reason
@@ -204,8 +217,14 @@ func buildIndex(o buildOptions) (index, error) {
 			if aud == "" {
 				aud = "admin" // the default: never shown to ordinary users by mistake
 			}
+			var descI18n *i18nText
+			if fm.Description.IT != "" {
+				t := fm.Description
+				descI18n = &t
+			}
 			info[id] = indexPlugin{
-				ID: id, Name: fm.Name, Description: fm.Description, Kind: fm.Kind, Audience: aud,
+				ID: id, Name: fm.Name, Description: fm.Description.EN, DescriptionI18n: descI18n,
+				Kind: fm.Kind, Audience: aud,
 				Homepage: fmt.Sprintf("https://github.com/%s/tree/main/plugins/%s", o.repo, id),
 			}
 		}
