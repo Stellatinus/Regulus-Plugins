@@ -1,6 +1,6 @@
 module github.com/Stellatinus/Regulus-Plugins/plugins/speedtest
 
-go 1.27.0
+go 1.24.0
 
 require github.com/Stellatinus/Regulus/sdk v0.0.0-20261211011118-37cecd382dbc
 
