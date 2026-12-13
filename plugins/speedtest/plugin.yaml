@@ -1,0 +1,21 @@
+id: speedtest
+version: 0.1.0-alpha.1
+name: Speed Test
+description: Measures the hub's connection speed (download, upload, latency) at regular intervals, keeps history and charts it.
+api: 1
+requires: ">=0.4.0-alpha.1"
+components:
+  hub:
+    command: bin/speedtest
+  ui:
+    module: ui/speedtest.js
+    node_tab:
+      id: speedtest
+      title:
+        en: Speed Test
+        it: Test velocità
+permissions:
+  - id: speedtest.read
+    description: View the speed test history and charts.
+  - id: speedtest.run
+    description: Run a speed test on demand from the dashboard.

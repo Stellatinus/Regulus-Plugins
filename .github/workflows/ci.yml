@@ -150,6 +150,7 @@ jobs:
           cache-dependency-path: plugins/*/go.sum
       - name: go vet, go test -race and a cross build of each plugin
         env:
+          GOTOOLCHAIN: auto
           PLUGINS: ${{ needs.changes.outputs.code_plugins }}
         run: |
           set -eu
