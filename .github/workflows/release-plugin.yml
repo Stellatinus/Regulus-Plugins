@@ -125,6 +125,7 @@ jobs:
           cache: false
       - name: Pack the plugin for linux amd64 and arm64, and write the checksums
         env:
+          GOTOOLCHAIN: auto
           ID: ${{ needs.verify.outputs.id }}
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
