@@ -3,6 +3,7 @@
 | Document | What it is |
 |---|---|
 | [Decisions](decisions.md) | what was decided about the repository and about every plugin: why, and what follows |
+| [Plugin tab conventions](plugin-ui.md) | what every plugin UI tab must show, what goes behind an `[i]`, and what `pluginctl check` verifies |
 | [`../plugins/README.md`](../plugins/README.md) | the list of all plugins, drafts included, with the state of each |
 | `../plugins/<id>/README.md` | what one plugin does, what it needs, how to try it |
 | `../plugins/<id>/decisions.md` | the decisions of that plugin's development |

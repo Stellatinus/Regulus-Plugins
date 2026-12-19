@@ -1,0 +1,55 @@
+name: Store request
+description: Ask for a plugin to be added to the Regulus Store
+title: "[Store request] "
+labels: ["store-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A request is **only a request**: nothing is published from it. A maintainer reads it, reviews the details and opens a pull request.
+
+        Requests made from Regulus ("Request to add it to the Store") open this repository's new-issue page with the title and the text already filled in; this form is for the same request written by hand.
+
+        **Do not paste anything private**: passwords, tokens, keys, addresses of your own machines, node names.
+  - type: input
+    id: name
+    attributes:
+      label: Name
+      description: The plugin's name, as a short id (lower-case letters, digits and `-`, starting with a letter).
+      placeholder: smart-disks
+    validations:
+      required: true
+  - type: textarea
+    id: purpose
+    attributes:
+      label: What it is for
+      description: One or two sentences, in English.
+    validations:
+      required: true
+  - type: textarea
+    id: capabilities
+    attributes:
+      label: What it must be allowed to do
+      description: Capabilities and permissions it would need (what it reads or changes on the hub or in the dashboard).
+    validations:
+      required: true
+  - type: textarea
+    id: gap
+    attributes:
+      label: Why nothing in the catalogue fits
+      description: What existing plugins lack or why a new plugin is needed.
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Machine-readable (optional)
+      description: The JSON block Regulus produces (`regulus_store_request`), if you have it.
+      render: json
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you send
+      options:
+        - label: Nothing in this request is a password, a token, a key or the address of one of my own machines.
+          required: true

@@ -24,6 +24,9 @@ Each entry: **what was decided, why, and what follows from it.** Newest at the e
 ### Pre-releases are `-alpha.N` and `-beta.N`, from 1, one at a time (2026-11-25)
 **Decision:** no `-rc`, no `-dev`; the release workflow refuses them. **Why:** the Regulus client would read `-rc` as a beta.
 
+### Milestones are in English, with descriptions (2026-12-19, #21)
+**Decision:** every GitHub milestone has an English title and a description saying what belongs in it. Each plugin has its own milestone (for example `PLUGIN - Disks`, `PLUGIN - hello-world and hello-guest (test plugins)`), which holds every issue of that plugin regardless of kind (code, tests, documentation). Issues that belong to no single plugin go in the general milestones: `M1 - Core: index, build and workflows`, `M2 - Security`, `M3 - Documentation`, and `M4 - Testing`. **Why:** everything written in the repository outside the GUI (code, comments, commits, issues, pull requests, documents, milestones) is in English (`UX-1`). **Consequence:** milestones live on GitHub rather than in git, so renaming or describing existing milestones is done on GitHub.
+
 ## What every plugin has
 
 ### A directory is a plugin, and it is listed (2026-11-26, maintainer)
@@ -36,7 +39,10 @@ Each entry: **what was decided, why, and what follows from it.** Newest at the e
 **Decision:** `decisions.md` in each plugin directory records the decisions of that plugin's development, in the format of this file; decisions that concern more than one plugin go in `docs/decisions.md`. **Why:** it lets the next person (or agent) continue quickly without rediscovering why. **Consequence:** `pluginctl check` fails a plugin with no `decisions.md`, as for the other three.
 
 ### A manifest uses only keys Regulus accepts (2026-11-25)
-**Decision:** proposed keys (`kind`, `audience`, `needs`, versioned `provides`) stay as comments until Regulus accepts them. **Why:** Regulus reads the manifest strictly and would refuse the plugin. **Consequence:** `tools/pluginctl/manifest.go` copies the rules of Regulus' parser and is changed only when Regulus changes them (it follows `components.ui.node_tab` since 2026-11-26).
+**Decision:** proposed keys (`kind`, `audience`, `needs`, versioned `provides`) stay as comments until Regulus accepts them. **Why:** Regulus reads the manifest strictly and would refuse the plugin. **Consequence:** `tools/pluginctl/manifest.go` copies the rules of Regulus' parser and is changed only when Regulus changes them (it follows `components.ui.node_tab` since 2026-11-26, and `test_only` since Regulus#627).
+
+### Test-only fixtures never reach the signed index (2026-12-19, #28)
+**Decision:** `pluginctl` accepts `test_only: true` in `plugin.yaml` only when `name` contains `test only` (matching Regulus#627), and `pluginctl index` refuses any release whose manifest sets `test_only: true`. **Why:** `test_only` marks a platform fixture that breaks on purpose (`ECO-1`, `SEC-8`, `ENG-4`); the hub's root helper already refuses it, and it must never be listed in a signed index either. **Consequence:** test fixtures stay out of `index.json` even if tagged by mistake.
 
 ## Plugins that are only a UI
 
