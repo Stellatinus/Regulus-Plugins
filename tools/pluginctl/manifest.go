@@ -36,6 +36,7 @@ type manifest struct {
 	Requires    string       `yaml:"requires"`
 	Components  components   `yaml:"components"`
 	Permissions []permission `yaml:"permissions"`
+	TestOnly    bool         `yaml:"test_only"`
 	Provides    []string     `yaml:"provides"`
 }
 
@@ -155,6 +156,9 @@ func (m manifest) validate() error {
 	}
 	if strings.TrimSpace(m.Name) == "" {
 		return errors.New("name must not be empty")
+	}
+	if m.TestOnly && !strings.Contains(strings.ToLower(m.Name), "test only") {
+		return errors.New(`a test_only plugin must say so in its name ("... (test only)"), so nobody takes it for a real one`)
 	}
 	if m.API == 0 {
 		return errors.New("api must name the plugin API version the plugin speaks (1)")
