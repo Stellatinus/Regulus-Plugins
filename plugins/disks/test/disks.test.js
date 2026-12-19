@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  PROTOCOL, TEXTS, t, formatBytes, diskState, view, html, createApp, sanitizeTheme, toDom, MOVES_LIMIT,
+  PROTOCOL, TEXTS, t, formatBytes, diskState, infoTip, view, html, createApp, sanitizeTheme, toDom, MOVES_LIMIT,
 } from "../ui/disks.js";
 
 const disk = (over = {}) => ({
@@ -71,9 +71,10 @@ test("the section head, the status pill with its dot and the four boxes follow d
   // the pill has its dot, and the interface is a pill of its own
   assert.ok(out.includes('<span class="status ok"><span class="dot"></span>present</span>'));
   assert.ok(out.includes('<span class="pill">nvme</span>'));
-  // four boxes: size, identity type, first seen, last seen; the key is in the footer
+  // four boxes: size, identity type, first seen, last seen; the key and [i] are in the footer
   assert.equal(out.split('class="disk-stat-box"').length - 1, 4);
   assert.ok(out.includes("Identity type") && out.indexOf('class="disk-foot"') > out.indexOf("Last seen"));
+  assert.ok(out.includes('aria-label="What is identity?"') && out.includes("The identity follows the drive"));
   // a disk with no identity has no type and no key
   const none = html(view(ready({ disks: { kind: "ready", items: [disk({ identifiable: false, reason: "virtual", key: "slot:n1:sda" })], message: "" } })));
   assert.ok(!none.includes("slot:n1:sda") && !none.includes("WWN"));
@@ -82,11 +83,20 @@ test("the section head, the status pill with its dot and the four boxes follow d
   const itOut = html(view(ready({ locale: "it" })));
   assert.ok(itOut.includes('<h3 class="sec-title">Dischi fisici</h3><span class="pill">1</span>'));
   assert.ok(itOut.includes("Tipo di identità"));
+  assert.ok(itOut.includes('aria-label="Cos&#39;è l&#39;identità?"'));
+  assert.ok(itOut.includes("L&#39;identità segue il disco"));
+});
+
+test("infoTip renders a focusable button with tooltip text as a text node, never markup", () => {
+  const tip = html(infoTip('What is <x>?', 'Plain <b>text</b>'));
+  assert.ok(tip.includes('type="button"') && tip.includes('aria-label="What is &lt;x&gt;?"'));
+  assert.ok(tip.includes('role="tooltip">Plain &lt;b&gt;text&lt;/b&gt;</span>'));
+  assert.ok(!tip.includes("<b>"));
 });
 
 test("nothing the hub does not have is drawn: no temperature, wear, hours, health or test buttons", () => {
   const out = html(view(ready()));
-  for (const invented of ["°C", "PASSED", "Temp", "Wear", "Hours", "Reallocated", "<button", "Test"]) assert.ok(!out.includes(invented), invented);
+  for (const invented of ["°C", "PASSED", "Temp", "Wear", "Hours", "Reallocated", "Test"]) assert.ok(!out.includes(invented), invented);
   // One note says why, once, in both languages.
   assert.equal(out.split('role="note"').length - 1, 1);
   assert.ok(out.includes("S.M.A.R.T.") && out.includes("not reported yet"));
