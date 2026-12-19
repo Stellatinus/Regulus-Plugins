@@ -54,19 +54,20 @@ test("each disk is a card as design v3.2 draws it, with the numbers the hub has"
   const st = ready({ disks: { kind: "ready", items: [disk({ transport: "sata", first_seen: "2026-11-01T10:00:00Z", last_seen: "2026-11-28T10:00:00Z" }), disk({ device: "nvme0n1", serial: "S2", key: "wwn:2" })], message: "" } });
   const out = html(view(st));
   assert.equal(out.split('class="disk-card"').length - 1, 2);
-  assert.ok(out.includes("2 disks reported"));
+  assert.ok(out.includes('<span class="pill">2</span>'));
   for (const want of ["sata", "ID / serial: ZA1ABC23", "First seen", "Last seen", "3.6 TiB"]) assert.ok(out.includes(want), want);
-  assert.ok(html(view(ready())).includes("1 disk reported"));
-  assert.ok(html(view(ready({ locale: "it" }))).includes("1 disco segnalato"));
+  assert.ok(html(view(ready())).includes('<span class="pill">1</span>'));
+  assert.ok(html(view(ready({ disks: { kind: "ready", items: [], message: "" } }))).includes('<span class="pill">0</span>'));
+  assert.ok(html(view(ready({ locale: "it" }))).includes('<span class="pill">1</span>'));
+  assert.ok(!out.includes("disks reported") && !out.includes("disk reported"));
 });
 
 test("the section head, the status pill with its dot and the four boxes follow design v3.2", () => {
   const st = ready({ disks: { kind: "ready", items: [disk({ transport: "nvme", first_seen: "2026-11-01T10:00:00Z", last_seen: "2026-11-28T10:00:00Z" })], message: "" } });
   const out = html(view(st));
-  // a head per part: the title, the line under it and the count on the right
-  assert.ok(out.includes('<h3 class="sec-title">Physical disks</h3>') && out.includes('class="sec-sub"'));
+  // a head per part: the title with a count pill and no intro sentence
+  assert.ok(out.includes('<h3 class="sec-title">Physical disks</h3><span class="pill">1</span>') && !out.includes('class="sec-sub"'));
   assert.ok(out.includes('<h3 class="sec-title">Moves of disks</h3>'));
-  assert.ok(out.includes("1 disk reported"));
   // the pill has its dot, and the interface is a pill of its own
   assert.ok(out.includes('<span class="status ok"><span class="dot"></span>present</span>'));
   assert.ok(out.includes('<span class="pill">nvme</span>'));
@@ -78,7 +79,9 @@ test("the section head, the status pill with its dot and the four boxes follow d
   assert.ok(!none.includes("slot:n1:sda") && !none.includes("WWN"));
   assert.ok(none.includes('<span class="status warn">'));
   // Italian
-  assert.ok(html(view(ready({ locale: "it" }))).includes("Tipo di identità"));
+  const itOut = html(view(ready({ locale: "it" })));
+  assert.ok(itOut.includes('<h3 class="sec-title">Dischi fisici</h3><span class="pill">1</span>'));
+  assert.ok(itOut.includes("Tipo di identità"));
 });
 
 test("nothing the hub does not have is drawn: no temperature, wear, hours, health or test buttons", () => {
@@ -128,6 +131,7 @@ test("moves: only those to or from this node, newest as given", () => {
   const st = ready({ moves: { kind: "ready", items: [mv(1, "n1", "n2"), mv(2, "n3", "n4"), mv(3, "n2", "n1")], message: "" } });
   const out = html(view(st));
   assert.ok(out.includes("S1") && out.includes("S3") && !out.includes("S2"));
+  assert.ok(out.includes('<h3 class="sec-title">Moves of disks</h3><span class="pill">2</span>'));
   assert.ok(html(view(ready({ moves: { kind: "ready", items: [mv(2, "n3", "n4")], message: "" } }))).includes("No disk has moved"));
   assert.ok(html(view(ready({ moves: { kind: "ready", items: [{ ...mv(5, "n1", "n2"), model: "", serial: "" }], message: "" } }))).includes("(unknown disk)"));
 });

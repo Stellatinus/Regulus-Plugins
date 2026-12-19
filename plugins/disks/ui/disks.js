@@ -35,7 +35,6 @@ const REASONS = ["no-identifier", "virtual", "usb-bridge", "placeholder-serial",
 export const TEXTS = {
   en: {
     title: "Physical disks",
-    intro: "The identity follows the drive, not the device name: it stays the same when the disk is moved to another server.",
     loading: "Loading the disks…",
     loadError: "Could not load the disks: {message}",
     none: "This server has reported no physical disks.",
@@ -47,8 +46,6 @@ export const TEXTS = {
     "column.size": "Size",
     "column.identity": "Identity",
     "column.state": "State",
-    "count.one": "1 disk reported",
-    "count.other": "{count} disks reported",
     "card.serial": "ID / serial",
     "card.identityType": "Identity type",
     "card.firstSeen": "First seen",
@@ -95,7 +92,6 @@ export const TEXTS = {
   },
   it: {
     title: "Dischi fisici",
-    intro: "L'identità segue il disco, non il nome del dispositivo: resta la stessa quando il disco passa a un altro server.",
     loading: "Caricamento dei dischi…",
     loadError: "Impossibile caricare i dischi: {message}",
     none: "Questo server non ha segnalato dischi fisici.",
@@ -107,8 +103,6 @@ export const TEXTS = {
     "column.size": "Dimensione",
     "column.identity": "Identità",
     "column.state": "Stato",
-    "count.one": "1 disco segnalato",
-    "count.other": "{count} dischi segnalati",
     "card.serial": "ID / seriale",
     "card.identityType": "Tipo di identità",
     "card.firstSeen": "Visto la prima volta",
@@ -212,12 +206,12 @@ export function diskState(disk, node) {
 const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat().filter((k) => k !== null && k !== undefined && k !== false) });
 
 // A part of the tab with the section head of design v3.2 (`ws-section-head`): a
-// small upper-case title, an optional line under it, and a count on the right.
-function section(title, sub, count, body) {
+// small upper-case title and an optional count pill next to it.
+function section(title, count, body) {
   return h(
     "section",
     { class: "panel" },
-    h("div", { class: "sec-head" }, h("div", {}, h("h3", { class: "sec-title" }, title), sub ? h("p", { class: "sec-sub" }, sub) : null), count ? h("span", { class: "mono faint small" }, count) : null),
+    h("div", { class: "sec-head" }, h("div", { class: "sec-title-wrap" }, h("h3", { class: "sec-title" }, title), count !== null && count !== undefined ? h("span", { class: "pill" }, String(count)) : null)),
     ...body,
   );
 }
@@ -367,24 +361,25 @@ export function view(state) {
   if (d.kind === "loading") body.push(h("p", { class: "muted", role: "status" }, t(L, "loading")));
   else if (d.kind === "forbidden") body.push(h("p", { role: "alert" }, t(L, "forbidden")));
   else if (d.kind === "error") body.push(h("p", { role: "alert" }, t(L, "loadError", { message: d.message })));
-  else if (d.items.length === 0) body.push(h("p", { class: "muted" }, t(L, "none")));
   else {
-    const n = d.items.length;
-    count = n === 1 ? t(L, "count.one") : t(L, "count.other", { count: n });
-    body.push(h("div", { class: "disks-grid" }, ...d.items.map((x) => diskCard(state, x))), smartNote(state));
+    count = d.items.length;
+    if (d.items.length === 0) body.push(h("p", { class: "muted" }, t(L, "none")));
+    else body.push(h("div", { class: "disks-grid" }, ...d.items.map((x) => diskCard(state, x))), smartNote(state));
   }
-  const parts = [section(t(L, "title"), t(L, "intro"), count, body)];
+  const parts = [section(t(L, "title"), count, body)];
 
   const m = state.moves;
   const movesBody = [];
+  let movesCount = null;
   if (m.kind === "loading") movesBody.push(h("p", { class: "muted", role: "status" }, t(L, "moves.loading")));
   else if (m.kind === "forbidden") movesBody.push(h("p", { role: "alert" }, t(L, "forbidden")));
   else if (m.kind === "error") movesBody.push(h("p", { role: "alert" }, t(L, "moves.loadError", { message: m.message })));
   else {
     const mine = m.items.filter((x) => x.from === state.node || x.to === state.node);
+    if (mine.length > 0) movesCount = mine.length;
     movesBody.push(mine.length === 0 ? h("p", { class: "muted" }, t(L, "moves.none")) : movesTable(state, mine));
   }
-  parts.push(section(t(L, "moves.title"), null, null, movesBody));
+  parts.push(section(t(L, "moves.title"), movesCount, movesBody));
   return h("main", {}, ...parts);
 }
 
@@ -526,6 +521,7 @@ p { margin: 6px 0; } .muted { color: var(--muted, #9aa3b5); } .faint { color: va
 .mono { font-family: var(--f-mono, 'JetBrains Mono', ui-monospace, monospace); word-break: break-all; }
 .small { font-size: 11.5px; }
 .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.sec-title-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sec-title { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; color: var(--faint, #70798d); }
 .sec-sub { margin: 3px 0 0; font-size: 12px; color: var(--muted, #9aa3b5); }
 .disks-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
