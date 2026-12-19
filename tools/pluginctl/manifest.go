@@ -265,6 +265,11 @@ func checkPlugin(dir, release string) []string {
 			add("%s is missing", name)
 		}
 	}
+	if uiErrs, _ := checkPluginUI(dir, m); len(uiErrs) > 0 {
+		for _, e := range uiErrs {
+			add("%s", e)
+		}
+	}
 	if release != "" {
 		if m.Version != release {
 			add("plugin.yaml says version %s, the release is %s", m.Version, release)
