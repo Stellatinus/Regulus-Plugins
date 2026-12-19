@@ -53,6 +53,9 @@ export const TEXTS = {
     "card.firstSeen": "First seen",
     "card.lastSeen": "Last seen",
     "smart.title": "S.M.A.R.T.",
+    "smart.notCollected": "S.M.A.R.T.: not collected yet",
+    "smart.pill": "S.M.A.R.T.: not collected",
+    "smart.infoLabel": "About S.M.A.R.T. collection",
     "smart.body": "Health, temperature, wear and hours of use need S.M.A.R.T. data that the server has not reported yet.",
     "smart.passed": "Healthy (PASSED)",
     "smart.failed": "S.M.A.R.T. FAILED",
@@ -112,6 +115,9 @@ export const TEXTS = {
     "card.firstSeen": "Visto la prima volta",
     "card.lastSeen": "Visto l'ultima volta",
     "smart.title": "S.M.A.R.T.",
+    "smart.notCollected": "S.M.A.R.T.: non ancora raccolto",
+    "smart.pill": "S.M.A.R.T.: non raccolto",
+    "smart.infoLabel": "Informazioni sulla raccolta S.M.A.R.T.",
     "smart.body": "Salute, temperatura, usura e ore di funzionamento richiedono dati S.M.A.R.T. che il server non ha ancora segnalato.",
     "smart.passed": "In salute (PASSED)",
     "smart.failed": "S.M.A.R.T. NON SUPERATO",
@@ -221,12 +227,13 @@ export function infoTip(label, text) {
 }
 
 // A part of the tab with the section head of design v3.2 (`ws-section-head`): a
-// small upper-case title and an optional count pill next to it.
-function section(title, count, body) {
+// small upper-case title with an optional count pill next to it, and an optional extra on the right.
+function section(title, count, body, extra = null) {
+  const right = extra ? h("div", { class: "sec-right" }, extra) : null;
   return h(
     "section",
     { class: "panel" },
-    h("div", { class: "sec-head" }, h("div", { class: "sec-title-wrap" }, h("h3", { class: "sec-title" }, title), count !== null && count !== undefined ? h("span", { class: "pill" }, String(count)) : null)),
+    h("div", { class: "sec-head" }, h("div", { class: "sec-title-wrap" }, h("h3", { class: "sec-title" }, title), count !== null && count !== undefined ? h("span", { class: "pill" }, String(count)) : null), right),
     ...body,
   );
 }
@@ -326,7 +333,7 @@ function diskCard(state, disk) {
       stat(t(L, "card.firstSeen"), disk.first_seen ? formatWhen(disk.first_seen, L) : "-"),
       stat(t(L, "card.lastSeen"), disk.last_seen ? formatWhen(disk.last_seen, L) : "-"),
     ),
-    sd ? smartSection(state, sd) : null,
+    sd ? smartSection(state, sd) : h("div", { class: "disk-smart" }, h("span", { class: "muted small" }, t(L, "smart.notCollected"))),
     h(
       "div",
       { class: "disk-foot" },
@@ -336,8 +343,8 @@ function diskCard(state, disk) {
   );
 }
 
-// smartNote explains why S.M.A.R.T. data is absent when the server is not reporting it.
-function smartNote(state) {
+// smartSummaryPill shows one quiet pill with [i] in the section head when S.M.A.R.T. is not collected.
+function smartSummaryPill(state) {
   const L = state.locale;
   const hd = state.health && state.health.kind === "ready" ? state.health.data : null;
   if (hd && hd.state === "ok") return null;
@@ -346,7 +353,7 @@ function smartNote(state) {
     const k = `smart.state.${hd.state}`;
     if (TEXTS.en[k]) body = t(L, k, { message: hd.message || "" });
   }
-  return h("div", { class: "note", role: "note" }, h("strong", {}, t(L, "smart.title")), h("p", { class: "muted" }, body));
+  return h("span", { class: "smart-summary" }, h("span", { class: "pill" }, t(L, "smart.pill")), infoTip(t(L, "smart.infoLabel"), body));
 }
 
 function movesTable(state, mine) {
@@ -373,15 +380,19 @@ export function view(state) {
   const d = state.disks;
   const body = [];
   let count = null;
+  let extra = null;
   if (d.kind === "loading") body.push(h("p", { class: "muted", role: "status" }, t(L, "loading")));
   else if (d.kind === "forbidden") body.push(h("p", { role: "alert" }, t(L, "forbidden")));
   else if (d.kind === "error") body.push(h("p", { role: "alert" }, t(L, "loadError", { message: d.message })));
   else {
     count = d.items.length;
     if (d.items.length === 0) body.push(h("p", { class: "muted" }, t(L, "none")));
-    else body.push(h("div", { class: "disks-grid" }, ...d.items.map((x) => diskCard(state, x))), smartNote(state));
+    else {
+      extra = smartSummaryPill(state);
+      body.push(h("div", { class: "disks-grid" }, ...d.items.map((x) => diskCard(state, x))));
+    }
   }
-  const parts = [section(t(L, "title"), count, body)];
+  const parts = [section(t(L, "title"), count, body, extra)];
 
   const m = state.moves;
   const movesBody = [];
@@ -536,6 +547,9 @@ p { margin: 6px 0; } .muted { color: var(--muted, #9aa3b5); } .faint { color: va
 .mono { font-family: var(--f-mono, 'JetBrains Mono', ui-monospace, monospace); word-break: break-all; }
 .small { font-size: 11.5px; }
 .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.sec-right { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.smart-summary { display: inline-flex; align-items: center; gap: 6px; }
+.sec-right .info-tip { left: auto; right: 0; bottom: auto; top: calc(100% + 6px); }
 .sec-title-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sec-title { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; color: var(--faint, #70798d); }
 .sec-sub { margin: 3px 0 0; font-size: 12px; color: var(--muted, #9aa3b5); }
