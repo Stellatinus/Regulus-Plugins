@@ -34,13 +34,14 @@ const REASONS = ["no-identifier", "virtual", "usb-bridge", "placeholder-serial",
 // plus the ones a frame needs that the page did not.
 export const TEXTS = {
   en: {
-    title: "Physical disks",
+    title: "Disks",
     intro: "The identity follows the drive, not the device name: it stays the same when the disk is moved to another server.",
     loading: "Loading the disks…",
     loadError: "Could not load the disks: {message}",
-    none: "This server has reported no physical disks.",
+    none: "This server has reported no disks.",
     forbidden: "You do not have permission to see the disks of this server.",
     waiting: "Waiting for the dashboard…",
+    "pill.virtual": "virtual",
     "column.device": "Device",
     "column.disk": "Disk",
     "column.serial": "Serial",
@@ -94,13 +95,14 @@ export const TEXTS = {
     "moves.unknownDisk": "(unknown disk)",
   },
   it: {
-    title: "Dischi fisici",
+    title: "Dischi",
     intro: "L'identità segue il disco, non il nome del dispositivo: resta la stessa quando il disco passa a un altro server.",
     loading: "Caricamento dei dischi…",
     loadError: "Impossibile caricare i dischi: {message}",
-    none: "Questo server non ha segnalato dischi fisici.",
+    none: "Questo server non ha segnalato dischi.",
     forbidden: "Non hai il permesso di vedere i dischi di questo server.",
     waiting: "In attesa della dashboard…",
+    "pill.virtual": "virtuale",
     "column.device": "Dispositivo",
     "column.disk": "Disco",
     "column.serial": "Seriale",
@@ -286,6 +288,10 @@ function smartSection(state, sd) {
   );
 }
 
+function isVirtualDisk(disk) {
+  return disk.virtual === true || disk.reason === "virtual" || disk.identity_reason === "virtual";
+}
+
 function diskCard(state, disk) {
   const L = state.locale;
   const st = diskState(disk, state.node);
@@ -294,6 +300,7 @@ function diskCard(state, disk) {
   const kind = KINDS.includes(disk.kind) ? t(L, `kind.${disk.kind}`) : String(disk.kind ?? "");
   const stat = (label, value) => h("div", { class: "disk-stat-box" }, h("div", { class: "disk-stat-label" }, label), h("div", { class: "disk-stat-val" }, value));
   const sd = findSmartDisk(state, disk);
+  const virtual = isVirtualDisk(disk);
   return h(
     "article",
     { class: "disk-card" },
@@ -303,7 +310,13 @@ function diskCard(state, disk) {
       h(
         "div",
         { class: "disk-id" },
-        h("div", { class: "disk-device" }, h("span", { class: "disk-name mono" }, String(disk.device ?? "")), disk.transport ? h("span", { class: "pill" }, String(disk.transport)) : null),
+        h(
+          "div",
+          { class: "disk-device" },
+          h("span", { class: "disk-name mono" }, String(disk.device ?? "")),
+          disk.transport ? h("span", { class: "pill" }, String(disk.transport)) : null,
+          virtual ? h("span", { class: "pill" }, t(L, "pill.virtual")) : null,
+        ),
         h("div", { class: "disk-model" }, model),
         h("div", { class: "disk-serial mono" }, `${t(L, "card.serial")}: ${disk.serial || "-"}`),
       ),

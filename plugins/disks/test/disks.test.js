@@ -24,7 +24,7 @@ test("English and Italian have exactly the same keys", () => {
 
 test("t fills {vars} and falls back to English, then to the key", () => {
   assert.equal(t("it", "state.contested", { other: "n2" }), "Conflitto: anche il server n2 segnala questo disco");
-  assert.equal(t("xx", "title"), "Physical disks");
+  assert.equal(t("xx", "title"), "Disks");
   assert.equal(t("en", "no.such.key"), "no.such.key");
 });
 
@@ -64,7 +64,7 @@ test("the section head, the status pill with its dot and the four boxes follow d
   const st = ready({ disks: { kind: "ready", items: [disk({ transport: "nvme", first_seen: "2026-11-01T10:00:00Z", last_seen: "2026-11-28T10:00:00Z" })], message: "" } });
   const out = html(view(st));
   // a head per part: the title, the line under it and the count on the right
-  assert.ok(out.includes('<h3 class="sec-title">Physical disks</h3>') && out.includes('class="sec-sub"'));
+  assert.ok(out.includes('<h3 class="sec-title">Disks</h3>') && out.includes('class="sec-sub"'));
   assert.ok(out.includes('<h3 class="sec-title">Moves of disks</h3>'));
   assert.ok(out.includes("1 disk reported"));
   // the pill has its dot, and the interface is a pill of its own
@@ -116,7 +116,7 @@ test("loading, empty, forbidden and error states", () => {
   const L = (d, m) => html(view(ready({ disks: d, moves: m })));
   const ok = { kind: "ready", items: [], message: "" };
   assert.ok(L({ kind: "loading", items: [] }, ok).includes("Loading the disks"));
-  assert.ok(L(ok, ok).includes("This server has reported no physical disks."));
+  assert.ok(L(ok, ok).includes("This server has reported no disks."));
   assert.ok(L({ kind: "forbidden", items: [] }, ok).includes("You do not have permission"));
   assert.ok(L({ kind: "error", items: [], message: "boom" }, ok).includes("Could not load the disks: boom"));
   assert.ok(L(ok, { kind: "error", items: [], message: "boom" }).includes("Could not load the disk moves: boom"));
@@ -254,3 +254,41 @@ test("toDom builds elements and text nodes, and only sets known attributes", () 
   assert.deepEqual(el.attrs, { class: "a" });
   assert.deepEqual(el.kids, [{ text: "<b>x</b>" }]);
 });
+
+test("section title is Disks/Dischi and virtual disks show a virtual/virtuale pill (Hyper-V, VMware, real SATA)", () => {
+  const hyperVBeforeAgent = disk({ device: "sda", vendor: "MSFT", model: "Virtual Disk", transport: "scsi", serial: "", identifiable: false, kind: "none", reason: "virtual", key: "slot:n1:sda" });
+  const hyperVWithFlag = disk({ device: "sdb", vendor: "MSFT", model: "Virtual Disk", transport: "scsi", serial: "", identifiable: false, kind: "none", reason: "virtual", virtual: true, key: "slot:n1:sdb" });
+  const vmwareWithSerial = disk({ device: "sdc", vendor: "VMware", model: "Virtual disk", transport: "scsi", serial: "6000c29a1b2c3d4e", identifiable: true, kind: "model-serial", virtual: true, key: "ms:VMware:Virtual disk:6000c29a1b2c3d4e" });
+  const realSata = disk({ device: "sdd", vendor: "ATA", model: "ST4000VN008", transport: "sata", serial: "ZA1ABC23", identifiable: true, kind: "wwn", virtual: false, key: "wwn:5000c500a1b2c3d4" });
+
+  // English
+  for (const d of [hyperVBeforeAgent, hyperVWithFlag, vmwareWithSerial]) {
+    const out = html(view(ready({ locale: "en", disks: { kind: "ready", items: [d], message: "" } })));
+    assert.ok(out.includes('<h3 class="sec-title">Disks</h3>'), "EN title");
+    assert.ok(out.includes('<span class="pill">virtual</span>'), `EN virtual pill for ${d.model}`);
+  }
+  const vmwareEn = html(view(ready({ locale: "en", disks: { kind: "ready", items: [vmwareWithSerial], message: "" } })));
+  assert.ok(vmwareEn.includes('<span class="status ok"><span class="dot"></span>present</span>'));
+
+  const sataEn = html(view(ready({ locale: "en", disks: { kind: "ready", items: [realSata], message: "" } })));
+  assert.ok(sataEn.includes('<span class="pill">sata</span>'));
+  assert.ok(!sataEn.includes('<span class="pill">virtual</span>'));
+
+  // Italian
+  for (const d of [hyperVBeforeAgent, hyperVWithFlag, vmwareWithSerial]) {
+    const out = html(view(ready({ locale: "it", disks: { kind: "ready", items: [d], message: "" } })));
+    assert.ok(out.includes('<h3 class="sec-title">Dischi</h3>'), "IT title");
+    assert.ok(out.includes('<span class="pill">virtuale</span>'), `IT virtual pill for ${d.model}`);
+  }
+  const vmwareIt = html(view(ready({ locale: "it", disks: { kind: "ready", items: [vmwareWithSerial], message: "" } })));
+  assert.ok(vmwareIt.includes('<span class="status ok"><span class="dot"></span>presente</span>'));
+
+  const sataIt = html(view(ready({ locale: "it", disks: { kind: "ready", items: [realSata], message: "" } })));
+  assert.ok(sataIt.includes('<span class="pill">sata</span>'));
+  assert.ok(!sataIt.includes('<span class="pill">virtuale</span>'));
+
+  // Empty state in Italian
+  const emptyIt = html(view(ready({ locale: "it", disks: { kind: "ready", items: [], message: "" } })));
+  assert.ok(emptyIt.includes("Questo server non ha segnalato dischi."));
+});
+
