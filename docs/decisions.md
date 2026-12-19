@@ -24,6 +24,9 @@ Each entry: **what was decided, why, and what follows from it.** Newest at the e
 ### Pre-releases are `-alpha.N` and `-beta.N`, from 1, one at a time (2026-11-25)
 **Decision:** no `-rc`, no `-dev`; the release workflow refuses them. **Why:** the Regulus client would read `-rc` as a beta.
 
+### Milestones are in English, with descriptions (2026-12-19, #21)
+**Decision:** every GitHub milestone has an English title and a description saying what belongs in it. Each plugin has its own milestone (for example `PLUGIN - Disks`, `PLUGIN - hello-world and hello-guest (test plugins)`), which holds every issue of that plugin regardless of kind (code, tests, documentation). Issues that belong to no single plugin go in the general milestones: `M1 - Core: index, build and workflows`, `M2 - Security`, `M3 - Documentation`, and `M4 - Testing`. **Why:** everything written in the repository outside the GUI (code, comments, commits, issues, pull requests, documents, milestones) is in English (`UX-1`). **Consequence:** milestones live on GitHub rather than in git, so renaming or describing existing milestones is done on GitHub.
+
 ## What every plugin has
 
 ### A directory is a plugin, and it is listed (2026-11-26, maintainer)
