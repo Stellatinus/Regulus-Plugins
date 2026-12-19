@@ -54,6 +54,9 @@ export const TEXTS = {
     "card.firstSeen": "First seen",
     "card.lastSeen": "Last seen",
     "smart.title": "S.M.A.R.T.",
+    "smart.notCollected": "S.M.A.R.T.: not collected yet",
+    "smart.pill": "S.M.A.R.T.: not collected",
+    "smart.infoLabel": "About S.M.A.R.T. collection",
     "smart.body": "Health, temperature, wear and hours of use need S.M.A.R.T. data that the server has not reported yet.",
     "smart.passed": "Healthy (PASSED)",
     "smart.failed": "S.M.A.R.T. FAILED",
@@ -114,6 +117,9 @@ export const TEXTS = {
     "card.firstSeen": "Visto la prima volta",
     "card.lastSeen": "Visto l'ultima volta",
     "smart.title": "S.M.A.R.T.",
+    "smart.notCollected": "S.M.A.R.T.: non ancora raccolto",
+    "smart.pill": "S.M.A.R.T.: non raccolto",
+    "smart.infoLabel": "Informazioni sulla raccolta S.M.A.R.T.",
     "smart.body": "Salute, temperatura, usura e ore di funzionamento richiedono dati S.M.A.R.T. che il server non ha ancora segnalato.",
     "smart.passed": "In salute (PASSED)",
     "smart.failed": "S.M.A.R.T. NON SUPERATO",
@@ -211,13 +217,23 @@ export function diskState(disk, node) {
 
 const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat().filter((k) => k !== null && k !== undefined && k !== false) });
 
+function infoTip(label, text) {
+  return h(
+    "span",
+    { class: "info-wrap" },
+    h("button", { type: "button", class: "info-btn", "aria-label": label, title: text }, "i"),
+    h("span", { class: "info-tip", role: "tooltip" }, text),
+  );
+}
+
 // A part of the tab with the section head of design v3.2 (`ws-section-head`): a
-// small upper-case title, an optional line under it, and a count on the right.
-function section(title, sub, count, body) {
+// small upper-case title, an optional line under it, and a count/extra on the right.
+function section(title, sub, count, body, extra = null) {
+  const right = count || extra ? h("div", { class: "sec-right" }, extra, count ? h("span", { class: "mono faint small" }, count) : null) : null;
   return h(
     "section",
     { class: "panel" },
-    h("div", { class: "sec-head" }, h("div", {}, h("h3", { class: "sec-title" }, title), sub ? h("p", { class: "sec-sub" }, sub) : null), count ? h("span", { class: "mono faint small" }, count) : null),
+    h("div", { class: "sec-head" }, h("div", {}, h("h3", { class: "sec-title" }, title), sub ? h("p", { class: "sec-sub" }, sub) : null), right),
     ...body,
   );
 }
@@ -317,7 +333,7 @@ function diskCard(state, disk) {
       stat(t(L, "card.firstSeen"), disk.first_seen ? formatWhen(disk.first_seen, L) : "-"),
       stat(t(L, "card.lastSeen"), disk.last_seen ? formatWhen(disk.last_seen, L) : "-"),
     ),
-    sd ? smartSection(state, sd) : null,
+    sd ? smartSection(state, sd) : h("div", { class: "disk-smart" }, h("span", { class: "muted small" }, t(L, "smart.notCollected"))),
     h(
       "div",
       { class: "disk-foot" },
@@ -327,8 +343,8 @@ function diskCard(state, disk) {
   );
 }
 
-// smartNote explains why S.M.A.R.T. data is absent when the server is not reporting it.
-function smartNote(state) {
+// smartSummaryPill shows one quiet pill with [i] in the section head when S.M.A.R.T. is not collected.
+function smartSummaryPill(state) {
   const L = state.locale;
   const hd = state.health && state.health.kind === "ready" ? state.health.data : null;
   if (hd && hd.state === "ok") return null;
@@ -337,7 +353,7 @@ function smartNote(state) {
     const k = `smart.state.${hd.state}`;
     if (TEXTS.en[k]) body = t(L, k, { message: hd.message || "" });
   }
-  return h("div", { class: "note", role: "note" }, h("strong", {}, t(L, "smart.title")), h("p", { class: "muted" }, body));
+  return h("span", { class: "smart-summary" }, h("span", { class: "pill" }, t(L, "smart.pill")), infoTip(t(L, "smart.infoLabel"), body));
 }
 
 function movesTable(state, mine) {
@@ -364,6 +380,7 @@ export function view(state) {
   const d = state.disks;
   const body = [];
   let count = null;
+  let extra = null;
   if (d.kind === "loading") body.push(h("p", { class: "muted", role: "status" }, t(L, "loading")));
   else if (d.kind === "forbidden") body.push(h("p", { role: "alert" }, t(L, "forbidden")));
   else if (d.kind === "error") body.push(h("p", { role: "alert" }, t(L, "loadError", { message: d.message })));
@@ -371,9 +388,10 @@ export function view(state) {
   else {
     const n = d.items.length;
     count = n === 1 ? t(L, "count.one") : t(L, "count.other", { count: n });
-    body.push(h("div", { class: "disks-grid" }, ...d.items.map((x) => diskCard(state, x))), smartNote(state));
+    extra = smartSummaryPill(state);
+    body.push(h("div", { class: "disks-grid" }, ...d.items.map((x) => diskCard(state, x))));
   }
-  const parts = [section(t(L, "title"), t(L, "intro"), count, body)];
+  const parts = [section(t(L, "title"), t(L, "intro"), count, body, extra)];
 
   const m = state.moves;
   const movesBody = [];
@@ -503,7 +521,7 @@ export function createApp({ post }) {
 
 // ---- The DOM layer: only runs in a browser frame, never under test. ----
 
-const ATTRS = new Set(["class", "role", "scope", "title"]);
+const ATTRS = new Set(["class", "role", "scope", "title", "type", "aria-label"]);
 
 export function toDom(doc, node) {
   if (typeof node === "string") return doc.createTextNode(node);
@@ -526,6 +544,13 @@ p { margin: 6px 0; } .muted { color: var(--muted, #9aa3b5); } .faint { color: va
 .mono { font-family: var(--f-mono, 'JetBrains Mono', ui-monospace, monospace); word-break: break-all; }
 .small { font-size: 11.5px; }
 .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.sec-right { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.smart-summary { display: inline-flex; align-items: center; gap: 6px; }
+.info-wrap { position: relative; display: inline-flex; align-items: center; }
+.info-btn { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border-radius: 999px; border: 1px solid var(--line-2, rgba(255,255,255,0.2)); background: transparent; color: var(--muted, #9aa3b5); font: 600 10px/1 var(--f-body, system-ui, sans-serif); cursor: pointer; }
+.info-btn:hover, .info-btn:focus-visible { color: var(--ink, #eef0f5); border-color: var(--ink, #eef0f5); outline: 2px solid var(--chart-disk, var(--info, #22d3ee)); outline-offset: 1px; }
+.info-tip { display: none; position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: max-content; max-width: 260px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line, rgba(255,255,255,0.12)); background: var(--surface-deep, #11141b); color: var(--ink, #eef0f5); font: 400 11.5px/1.4 var(--f-body, system-ui, sans-serif); text-transform: none; letter-spacing: normal; box-shadow: var(--shadow-card, 0 10px 28px -14px rgba(0,0,0,0.5)); }
+.info-wrap:hover .info-tip, .info-wrap:focus-within .info-tip, .info-wrap.open .info-tip { display: block; }
 .sec-title { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; color: var(--faint, #70798d); }
 .sec-sub { margin: 3px 0 0; font-size: 12px; color: var(--muted, #9aa3b5); }
 .disks-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -594,6 +619,18 @@ export function mount(win, doc) {
     doc.body.replaceChildren(toDom(doc, view(st)));
     report();
   };
+
+  doc.body.addEventListener("click", (event) => {
+    const btn = event.target && event.target.closest ? event.target.closest(".info-btn") : null;
+    for (const el of doc.body.querySelectorAll(".info-wrap.open")) {
+      if (!btn || el !== btn.parentElement) el.classList.remove("open");
+    }
+    if (btn && btn.parentElement) btn.parentElement.classList.toggle("open");
+  });
+  doc.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    for (const el of doc.body.querySelectorAll(".info-wrap.open")) el.classList.remove("open");
+  });
 
   win.addEventListener("message", (event) => {
     if (event.source !== win.parent) return; // only the dashboard
