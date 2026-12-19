@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  PROTOCOL, TEXTS, t, formatBytes, diskState, view, html, createApp, sanitizeTheme, toDom, MOVES_LIMIT,
+  PROTOCOL, TEXTS, t, formatBytes, diskState, infoTip, view, html, createApp, sanitizeTheme, toDom, MOVES_LIMIT,
 } from "../ui/disks.js";
 
 const disk = (over = {}) => ({
@@ -63,27 +63,38 @@ test("each disk is a card as design v3.2 draws it, with the numbers the hub has"
 test("the section head, the status pill with its dot and the four boxes follow design v3.2", () => {
   const st = ready({ disks: { kind: "ready", items: [disk({ transport: "nvme", first_seen: "2026-11-01T10:00:00Z", last_seen: "2026-11-28T10:00:00Z" })], message: "" } });
   const out = html(view(st));
-  // a head per part: the title, the line under it and the count on the right
-  assert.ok(out.includes('<h3 class="sec-title">Physical disks</h3>') && out.includes('class="sec-sub"'));
+  // a head per part: the title, no intro sentence, and the count on the right
+  assert.ok(out.includes('<h3 class="sec-title">Physical disks</h3>') && !out.includes('class="sec-sub"'));
   assert.ok(out.includes('<h3 class="sec-title">Moves of disks</h3>'));
   assert.ok(out.includes("1 disk reported"));
   // the pill has its dot, and the interface is a pill of its own
   assert.ok(out.includes('<span class="status ok"><span class="dot"></span>present</span>'));
   assert.ok(out.includes('<span class="pill">nvme</span>'));
-  // four boxes: size, identity type, first seen, last seen; the key is in the footer
+  // four boxes: size, identity type, first seen, last seen; the key and [i] are in the footer
   assert.equal(out.split('class="disk-stat-box"').length - 1, 4);
   assert.ok(out.includes("Identity type") && out.indexOf('class="disk-foot"') > out.indexOf("Last seen"));
+  assert.ok(out.includes('aria-label="What is identity?"') && out.includes("The identity follows the drive"));
   // a disk with no identity has no type and no key
   const none = html(view(ready({ disks: { kind: "ready", items: [disk({ identifiable: false, reason: "virtual", key: "slot:n1:sda" })], message: "" } })));
   assert.ok(!none.includes("slot:n1:sda") && !none.includes("WWN"));
   assert.ok(none.includes('<span class="status warn">'));
   // Italian
-  assert.ok(html(view(ready({ locale: "it" }))).includes("Tipo di identità"));
+  const itOut = html(view(ready({ locale: "it" })));
+  assert.ok(itOut.includes("Tipo di identità"));
+  assert.ok(itOut.includes('aria-label="Cos&#39;è l&#39;identità?"'));
+  assert.ok(itOut.includes("L&#39;identità segue il disco"));
+});
+
+test("infoTip renders a focusable button with tooltip text as a text node, never markup", () => {
+  const tip = html(infoTip('What is <x>?', 'Plain <b>text</b>'));
+  assert.ok(tip.includes('type="button"') && tip.includes('aria-label="What is &lt;x&gt;?"'));
+  assert.ok(tip.includes('role="tooltip">Plain &lt;b&gt;text&lt;/b&gt;</span>'));
+  assert.ok(!tip.includes("<b>"));
 });
 
 test("nothing the hub does not have is drawn: no temperature, wear, hours, health or test buttons", () => {
   const out = html(view(ready()));
-  for (const invented of ["°C", "PASSED", "Temp", "Wear", "Hours", "Reallocated", "<button", "Test"]) assert.ok(!out.includes(invented), invented);
+  for (const invented of ["°C", "PASSED", "Temp", "Wear", "Hours", "Reallocated", "Test"]) assert.ok(!out.includes(invented), invented);
   // One note says why, once, in both languages.
   assert.equal(out.split('role="note"').length - 1, 1);
   assert.ok(out.includes("S.M.A.R.T.") && out.includes("not reported yet"));

@@ -35,7 +35,8 @@ const REASONS = ["no-identifier", "virtual", "usb-bridge", "placeholder-serial",
 export const TEXTS = {
   en: {
     title: "Physical disks",
-    intro: "The identity follows the drive, not the device name: it stays the same when the disk is moved to another server.",
+    "info.identity.label": "What is identity?",
+    "info.identity.body": "The identity follows the drive, not the device name: it stays the same when the disk is moved to another server.",
     loading: "Loading the disks…",
     loadError: "Could not load the disks: {message}",
     none: "This server has reported no physical disks.",
@@ -95,7 +96,8 @@ export const TEXTS = {
   },
   it: {
     title: "Dischi fisici",
-    intro: "L'identità segue il disco, non il nome del dispositivo: resta la stessa quando il disco passa a un altro server.",
+    "info.identity.label": "Cos'è l'identità?",
+    "info.identity.body": "L'identità segue il disco, non il nome del dispositivo: resta la stessa quando il disco passa a un altro server.",
     loading: "Caricamento dei dischi…",
     loadError: "Impossibile caricare i dischi: {message}",
     none: "Questo server non ha segnalato dischi fisici.",
@@ -211,6 +213,17 @@ export function diskState(disk, node) {
 
 const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat().filter((k) => k !== null && k !== undefined && k !== false) });
 
+// infoTip draws a small [i] button with a tooltip shown on hover, focus, and tap.
+// Both label and text are inserted as text/escaped attributes, never markup.
+export function infoTip(label, text) {
+  return h(
+    "span",
+    { class: "info-wrap" },
+    h("button", { type: "button", class: "info-btn", "aria-label": label, title: text }, "i"),
+    h("span", { class: "info-tip", role: "tooltip" }, text),
+  );
+}
+
 // A part of the tab with the section head of design v3.2 (`ws-section-head`): a
 // small upper-case title, an optional line under it, and a count on the right.
 function section(title, sub, count, body) {
@@ -321,7 +334,7 @@ function diskCard(state, disk) {
     h(
       "div",
       { class: "disk-foot" },
-      h("span", { class: "disk-stat-label" }, t(L, "column.identity")),
+      h("span", { class: "disk-foot-label" }, h("span", { class: "disk-stat-label" }, t(L, "column.identity")), infoTip(t(L, "info.identity.label"), t(L, "info.identity.body"))),
       disk.identifiable ? h("span", { class: "mono key" }, String(disk.key ?? "")) : h("span", { class: "muted" }, "-"),
     ),
   );
@@ -373,7 +386,7 @@ export function view(state) {
     count = n === 1 ? t(L, "count.one") : t(L, "count.other", { count: n });
     body.push(h("div", { class: "disks-grid" }, ...d.items.map((x) => diskCard(state, x))), smartNote(state));
   }
-  const parts = [section(t(L, "title"), t(L, "intro"), count, body)];
+  const parts = [section(t(L, "title"), null, count, body)];
 
   const m = state.moves;
   const movesBody = [];
@@ -503,7 +516,7 @@ export function createApp({ post }) {
 
 // ---- The DOM layer: only runs in a browser frame, never under test. ----
 
-const ATTRS = new Set(["class", "role", "scope", "title"]);
+const ATTRS = new Set(["class", "role", "scope", "title", "type", "aria-label"]);
 
 export function toDom(doc, node) {
   if (typeof node === "string") return doc.createTextNode(node);
@@ -551,7 +564,13 @@ p { margin: 6px 0; } .muted { color: var(--muted, #9aa3b5); } .faint { color: va
 .disk-smart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .disk-smart-box { min-width: 0; padding: 8px 10px; border-radius: 10px; background: var(--surface-deep, #11141b); border: 1px solid color-mix(in srgb, var(--ink, #fff) 6%, transparent); }
 .disk-foot { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--ink, #fff) 6%, transparent); }
+.disk-foot-label { display: inline-flex; align-items: center; gap: 6px; }
 .disk-foot .key { font-size: 11.5px; color: var(--muted, #9aa3b5); }
+.info-wrap { position: relative; display: inline-flex; align-items: center; }
+.info-btn { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border-radius: 999px; border: 1px solid var(--line-2, rgba(255,255,255,0.2)); background: transparent; color: var(--muted, #9aa3b5); font: 600 10px/1 var(--f-body, system-ui, sans-serif); cursor: pointer; }
+.info-btn:hover, .info-btn:focus-visible { color: var(--ink, #eef0f5); border-color: var(--ink, #eef0f5); outline: 2px solid var(--chart-disk, var(--info, #22d3ee)); outline-offset: 1px; }
+.info-tip { display: none; position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 10; width: max-content; max-width: 260px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line, rgba(255,255,255,0.12)); background: var(--surface-deep, #11141b); color: var(--ink, #eef0f5); font: 400 11.5px/1.4 var(--f-body, system-ui, sans-serif); text-transform: none; letter-spacing: normal; box-shadow: var(--shadow-card, 0 10px 28px -14px rgba(0,0,0,0.5)); }
+.info-wrap:hover .info-tip, .info-wrap:focus-within .info-tip, .info-wrap.open .info-tip { display: block; }
 .note { margin: 16px 0 0; padding: 12px 14px; border: 1px dashed var(--line-2, rgba(255,255,255,0.16)); border-radius: 12px; background: var(--surface-deep, #11141b); font-size: 12px; } .note p { margin: 4px 0 0; }
 .table-wrap { overflow-x: auto; border: 1px solid var(--line, rgba(255,255,255,0.08)); border-radius: 14px; background: var(--surface, #161920); }
 table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
@@ -594,6 +613,18 @@ export function mount(win, doc) {
     doc.body.replaceChildren(toDom(doc, view(st)));
     report();
   };
+
+  doc.body.addEventListener("click", (event) => {
+    const btn = event.target && event.target.closest ? event.target.closest(".info-btn") : null;
+    for (const el of doc.body.querySelectorAll(".info-wrap.open")) {
+      if (!btn || el !== btn.parentElement) el.classList.remove("open");
+    }
+    if (btn && btn.parentElement) btn.parentElement.classList.toggle("open");
+  });
+  doc.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    for (const el of doc.body.querySelectorAll(".info-wrap.open")) el.classList.remove("open");
+  });
 
   win.addEventListener("message", (event) => {
     if (event.source !== win.parent) return; // only the dashboard
