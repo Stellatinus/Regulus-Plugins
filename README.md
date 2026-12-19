@@ -17,7 +17,7 @@ plugins/
     ...               source, ui/, tests
   hello-world/        the test plugin: does nothing useful, to be removed later
 tools/pluginctl/      the Go tool CI uses: check manifests, print release notes, write and check the index
-docs/                 README.md (index) and decisions.md: the decisions that concern every plugin
+docs/                 README.md (index), decisions.md (repository decisions), plugin-ui.md (tab UI conventions)
 scripts/              change detection, versions, packaging, pinned actions, and their tests
 .github/workflows/    ci, publish-plugin, release-plugin, publish-index
 yanked.txt            versions that are yanked (hidden from installs, still listed and downloadable)

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -40,6 +41,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		bad := 0
 		for _, dir := range fs.Args() {
+			if f, err := os.Open(filepath.Join(dir, "plugin.yaml")); err == nil {
+				if m, err := parseManifest(f); err == nil {
+					_, warns := checkPluginUI(dir, m)
+					for _, w := range warns {
+						fmt.Fprintf(stderr, "warning: %s: %s\n", dir, w)
+					}
+				}
+				f.Close()
+			}
 			if problems := checkPlugin(dir, *rel); len(problems) > 0 {
 				for _, p := range problems {
 					fmt.Fprintln(stderr, "error:", p)

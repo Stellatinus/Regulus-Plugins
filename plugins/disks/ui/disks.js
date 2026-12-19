@@ -35,7 +35,8 @@ const REASONS = ["no-identifier", "virtual", "usb-bridge", "placeholder-serial",
 export const TEXTS = {
   en: {
     title: "Physical disks",
-    intro: "The identity follows the drive, not the device name: it stays the same when the disk is moved to another server.",
+    "info.identity.label": "What is identity?",
+    "info.identity.body": "The identity follows the drive, not the device name: it stays the same when the disk is moved to another server.",
     loading: "Loading the disks…",
     loadError: "Could not load the disks: {message}",
     none: "This server has reported no physical disks.",
@@ -47,8 +48,6 @@ export const TEXTS = {
     "column.size": "Size",
     "column.identity": "Identity",
     "column.state": "State",
-    "count.one": "1 disk reported",
-    "count.other": "{count} disks reported",
     "card.serial": "ID / serial",
     "card.identityType": "Identity type",
     "card.firstSeen": "First seen",
@@ -98,7 +97,8 @@ export const TEXTS = {
   },
   it: {
     title: "Dischi fisici",
-    intro: "L'identità segue il disco, non il nome del dispositivo: resta la stessa quando il disco passa a un altro server.",
+    "info.identity.label": "Cos'è l'identità?",
+    "info.identity.body": "L'identità segue il disco, non il nome del dispositivo: resta la stessa quando il disco passa a un altro server.",
     loading: "Caricamento dei dischi…",
     loadError: "Impossibile caricare i dischi: {message}",
     none: "Questo server non ha segnalato dischi fisici.",
@@ -110,8 +110,6 @@ export const TEXTS = {
     "column.size": "Dimensione",
     "column.identity": "Identità",
     "column.state": "Stato",
-    "count.one": "1 disco segnalato",
-    "count.other": "{count} dischi segnalati",
     "card.serial": "ID / seriale",
     "card.identityType": "Tipo di identità",
     "card.firstSeen": "Visto la prima volta",
@@ -217,7 +215,9 @@ export function diskState(disk, node) {
 
 const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat().filter((k) => k !== null && k !== undefined && k !== false) });
 
-function infoTip(label, text) {
+// infoTip draws a small [i] button with a tooltip shown on hover, focus, and tap.
+// Both label and text are inserted as text/escaped attributes, never markup.
+export function infoTip(label, text) {
   return h(
     "span",
     { class: "info-wrap" },
@@ -227,13 +227,13 @@ function infoTip(label, text) {
 }
 
 // A part of the tab with the section head of design v3.2 (`ws-section-head`): a
-// small upper-case title, an optional line under it, and a count/extra on the right.
-function section(title, sub, count, body, extra = null) {
-  const right = count || extra ? h("div", { class: "sec-right" }, extra, count ? h("span", { class: "mono faint small" }, count) : null) : null;
+// small upper-case title with an optional count pill next to it, and an optional extra on the right.
+function section(title, count, body, extra = null) {
+  const right = extra ? h("div", { class: "sec-right" }, extra) : null;
   return h(
     "section",
     { class: "panel" },
-    h("div", { class: "sec-head" }, h("div", {}, h("h3", { class: "sec-title" }, title), sub ? h("p", { class: "sec-sub" }, sub) : null), right),
+    h("div", { class: "sec-head" }, h("div", { class: "sec-title-wrap" }, h("h3", { class: "sec-title" }, title), count !== null && count !== undefined ? h("span", { class: "pill" }, String(count)) : null), right),
     ...body,
   );
 }
@@ -337,7 +337,7 @@ function diskCard(state, disk) {
     h(
       "div",
       { class: "disk-foot" },
-      h("span", { class: "disk-stat-label" }, t(L, "column.identity")),
+      h("span", { class: "disk-foot-label" }, h("span", { class: "disk-stat-label" }, t(L, "column.identity")), infoTip(t(L, "info.identity.label"), t(L, "info.identity.body"))),
       disk.identifiable ? h("span", { class: "mono key" }, String(disk.key ?? "")) : h("span", { class: "muted" }, "-"),
     ),
   );
@@ -384,25 +384,28 @@ export function view(state) {
   if (d.kind === "loading") body.push(h("p", { class: "muted", role: "status" }, t(L, "loading")));
   else if (d.kind === "forbidden") body.push(h("p", { role: "alert" }, t(L, "forbidden")));
   else if (d.kind === "error") body.push(h("p", { role: "alert" }, t(L, "loadError", { message: d.message })));
-  else if (d.items.length === 0) body.push(h("p", { class: "muted" }, t(L, "none")));
   else {
-    const n = d.items.length;
-    count = n === 1 ? t(L, "count.one") : t(L, "count.other", { count: n });
-    extra = smartSummaryPill(state);
-    body.push(h("div", { class: "disks-grid" }, ...d.items.map((x) => diskCard(state, x))));
+    count = d.items.length;
+    if (d.items.length === 0) body.push(h("p", { class: "muted" }, t(L, "none")));
+    else {
+      extra = smartSummaryPill(state);
+      body.push(h("div", { class: "disks-grid" }, ...d.items.map((x) => diskCard(state, x))));
+    }
   }
-  const parts = [section(t(L, "title"), t(L, "intro"), count, body, extra)];
+  const parts = [section(t(L, "title"), count, body, extra)];
 
   const m = state.moves;
   const movesBody = [];
+  let movesCount = null;
   if (m.kind === "loading") movesBody.push(h("p", { class: "muted", role: "status" }, t(L, "moves.loading")));
   else if (m.kind === "forbidden") movesBody.push(h("p", { role: "alert" }, t(L, "forbidden")));
   else if (m.kind === "error") movesBody.push(h("p", { role: "alert" }, t(L, "moves.loadError", { message: m.message })));
   else {
     const mine = m.items.filter((x) => x.from === state.node || x.to === state.node);
+    if (mine.length > 0) movesCount = mine.length;
     movesBody.push(mine.length === 0 ? h("p", { class: "muted" }, t(L, "moves.none")) : movesTable(state, mine));
   }
-  parts.push(section(t(L, "moves.title"), null, null, movesBody));
+  parts.push(section(t(L, "moves.title"), movesCount, movesBody));
   return h("main", {}, ...parts);
 }
 
@@ -546,11 +549,8 @@ p { margin: 6px 0; } .muted { color: var(--muted, #9aa3b5); } .faint { color: va
 .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
 .sec-right { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .smart-summary { display: inline-flex; align-items: center; gap: 6px; }
-.info-wrap { position: relative; display: inline-flex; align-items: center; }
-.info-btn { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border-radius: 999px; border: 1px solid var(--line-2, rgba(255,255,255,0.2)); background: transparent; color: var(--muted, #9aa3b5); font: 600 10px/1 var(--f-body, system-ui, sans-serif); cursor: pointer; }
-.info-btn:hover, .info-btn:focus-visible { color: var(--ink, #eef0f5); border-color: var(--ink, #eef0f5); outline: 2px solid var(--chart-disk, var(--info, #22d3ee)); outline-offset: 1px; }
-.info-tip { display: none; position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: max-content; max-width: 260px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line, rgba(255,255,255,0.12)); background: var(--surface-deep, #11141b); color: var(--ink, #eef0f5); font: 400 11.5px/1.4 var(--f-body, system-ui, sans-serif); text-transform: none; letter-spacing: normal; box-shadow: var(--shadow-card, 0 10px 28px -14px rgba(0,0,0,0.5)); }
-.info-wrap:hover .info-tip, .info-wrap:focus-within .info-tip, .info-wrap.open .info-tip { display: block; }
+.sec-right .info-tip { left: auto; right: 0; bottom: auto; top: calc(100% + 6px); }
+.sec-title-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sec-title { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; color: var(--faint, #70798d); }
 .sec-sub { margin: 3px 0 0; font-size: 12px; color: var(--muted, #9aa3b5); }
 .disks-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -576,7 +576,13 @@ p { margin: 6px 0; } .muted { color: var(--muted, #9aa3b5); } .faint { color: va
 .disk-smart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .disk-smart-box { min-width: 0; padding: 8px 10px; border-radius: 10px; background: var(--surface-deep, #11141b); border: 1px solid color-mix(in srgb, var(--ink, #fff) 6%, transparent); }
 .disk-foot { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--ink, #fff) 6%, transparent); }
+.disk-foot-label { display: inline-flex; align-items: center; gap: 6px; }
 .disk-foot .key { font-size: 11.5px; color: var(--muted, #9aa3b5); }
+.info-wrap { position: relative; display: inline-flex; align-items: center; }
+.info-btn { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border-radius: 999px; border: 1px solid var(--line-2, rgba(255,255,255,0.2)); background: transparent; color: var(--muted, #9aa3b5); font: 600 10px/1 var(--f-body, system-ui, sans-serif); cursor: pointer; }
+.info-btn:hover, .info-btn:focus-visible { color: var(--ink, #eef0f5); border-color: var(--ink, #eef0f5); outline: 2px solid var(--chart-disk, var(--info, #22d3ee)); outline-offset: 1px; }
+.info-tip { display: none; position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 10; width: max-content; max-width: 260px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line, rgba(255,255,255,0.12)); background: var(--surface-deep, #11141b); color: var(--ink, #eef0f5); font: 400 11.5px/1.4 var(--f-body, system-ui, sans-serif); text-transform: none; letter-spacing: normal; box-shadow: var(--shadow-card, 0 10px 28px -14px rgba(0,0,0,0.5)); }
+.info-wrap:hover .info-tip, .info-wrap:focus-within .info-tip, .info-wrap.open .info-tip { display: block; }
 .note { margin: 16px 0 0; padding: 12px 14px; border: 1px dashed var(--line-2, rgba(255,255,255,0.16)); border-radius: 12px; background: var(--surface-deep, #11141b); font-size: 12px; } .note p { margin: 4px 0 0; }
 .table-wrap { overflow-x: auto; border: 1px solid var(--line, rgba(255,255,255,0.08)); border-radius: 14px; background: var(--surface, #161920); }
 table { width: 100%; border-collapse: collapse; font-size: 12.5px; }

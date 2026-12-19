@@ -210,6 +210,14 @@ func TestBuildIndexRefusesInconsistentReleases(t *testing.T) {
 			t.Fatalf("err = %v", err)
 		}
 	})
+	t.Run("test_only plugin", func(t *testing.T) {
+		a := t.TempDir()
+		m := strings.Replace(manifestFor("hello-world", "0.1.0", "test_only: true\n"), "name: hello-world name", "name: hello-world (test only)", 1)
+		r := fixture(t, a, "hello-world", "0.1.0", m, "amd64")
+		if _, err := buildIndex(opts(a, r)); err == nil || !strings.Contains(err.Error(), "test_only") {
+			t.Fatalf("err = %v", err)
+		}
+	})
 }
 
 func TestEmptyIndexIsValid(t *testing.T) {
