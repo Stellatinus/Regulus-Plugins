@@ -83,12 +83,16 @@ test("the section head, the status pill with its dot and the four boxes follow d
 
 test("nothing the hub does not have is drawn: no temperature, wear, hours, health or test buttons", () => {
   const out = html(view(ready()));
-  for (const invented of ["°C", "PASSED", "Temp", "Wear", "Hours", "Reallocated", "<button", "Test"]) assert.ok(!out.includes(invented), invented);
-  // One note says why, once, in both languages.
-  assert.equal(out.split('role="note"').length - 1, 1);
-  assert.ok(out.includes("S.M.A.R.T.") && out.includes("not reported yet"));
-  assert.ok(html(view(ready({ locale: "it" }))).includes("non ha ancora segnalato"));
-  // No note when there is no disk to talk about.
+  for (const invented of ["°C", "PASSED", "Temp", "Wear", "Hours", "Reallocated", "Test"]) assert.ok(!out.includes(invented), invented);
+  // No note block below the cards; each card has one neutral line and the section head has one pill with [i].
+  assert.equal(out.split('role="note"').length - 1, 0);
+  assert.ok(out.includes("S.M.A.R.T.: not collected yet"));
+  assert.ok(out.includes("S.M.A.R.T.: not collected") && out.includes('aria-label="About S.M.A.R.T. collection"'));
+  assert.ok(!out.includes("#149"));
+  const itOut = html(view(ready({ locale: "it" })));
+  assert.ok(itOut.includes("S.M.A.R.T.: non ancora raccolto"));
+  assert.ok(itOut.includes("S.M.A.R.T.: non raccolto") && itOut.includes("non ha ancora segnalato"));
+  // No pill or per-card note when there is no disk to talk about.
   assert.ok(!html(view(ready({ disks: { kind: "ready", items: [], message: "" } }))).includes("S.M.A.R.T."));
 });
 
@@ -193,6 +197,7 @@ test("S.M.A.R.T. health verdict and metrics render on the disk card and hide the
   const out = html(view(st));
   for (const want of ["Healthy (PASSED)", "34 °C", "9%", "1200 h"]) assert.ok(out.includes(want), want);
   assert.ok(!out.includes('role="note"'));
+  assert.ok(!out.includes("S.M.A.R.T.: not collected"));
 });
 
 test("403 and forbidden are shown as no permission; other errors as errors; odd data as an error", () => {
