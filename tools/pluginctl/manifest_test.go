@@ -60,6 +60,8 @@ func TestManifestRules(t *testing.T) {
 		{"bilingual description", strings.Replace(goodManifest, "Say hello.", "\n      en: Say hello.\n      it: Saluta.", 1), ""},
 		{"permission twice", goodManifest + "  - id: hello-world.greet\n    description: again\n", "listed twice"},
 		{"provides is accepted", goodManifest + "provides:\n  - hello.greet@1\n", ""},
+		{"test_only without test only in name", goodManifest + "test_only: true\n", "test only"},
+		{"test_only with test only in name", strings.Replace(goodManifest, "name: Hello world", "name: Hello world (test only)", 1) + "test_only: true\n", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

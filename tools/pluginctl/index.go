@@ -160,6 +160,9 @@ func buildIndex(o buildOptions) (index, error) {
 		if fm.ID != id || fm.Version != verText {
 			return index{}, fmt.Errorf("%s: plugin.yaml says %s %s", r.Tag, fm.ID, fm.Version)
 		}
+		if fm.TestOnly {
+			return index{}, fmt.Errorf("%s: plugin %s is marked test_only and cannot be listed in an index", r.Tag, id)
+		}
 
 		var arts []artifact
 		prefix := fmt.Sprintf("%s_%s_", id, verText)
