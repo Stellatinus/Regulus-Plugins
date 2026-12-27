@@ -116,7 +116,7 @@ jobs:
           # shellcheck disable=SC2086
           "$RUNNER_TEMP/pluginctl" check $dirs
           sh scripts/check-plugin-list.sh
-      - name: The manifests, with Regulus' own rules (skipped until tools/regulus-version names a release)
+      - name: The manifests, with Regulus' own rules (tools/regulus-version)
         env:
           PLUGINS: ${{ needs.changes.outputs.plugins }}
         run: |
