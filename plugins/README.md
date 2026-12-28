@@ -9,5 +9,6 @@ Each plugin has its own `README.md` (what it does, what it needs, how to try it)
 | [hello-world](hello-world/README.md) | The test plugin: does nothing useful, to try the store end to end. Removed when the first real plugin is released | draft, `0.1.0-alpha.1`, manifest only (no program: it cannot be released until Regulus#463), no tag | `hello-world` |
 | [disks](disks/README.md) | The first real plugin: a **Disks** tab in the node window (physical disks, their identity and their moves between servers). Issue #10 | draft, `0.2.0-alpha.1`, UI only with tests, ready for a first alpha but never run on a real hub, no tag | `disks` |
 | [speedtest](speedtest/README.md) | Measures the hub's connection speed (download, upload, latency) at regular intervals, keeps history and charts it (Regulus#956) | draft, `0.1.0-alpha.1`, hub program + UI with tests, no tag | `speedtest` |
+| [ntfy](ntfy/README.md) | Push notification channel (`notify.channel@1`) for ntfy servers (#77, Regulus#718, Regulus#1232) | draft, `0.1.0-alpha.1`, hub program with tests, no tag | `ntfy` |
 
 To add a plugin: create `plugins/<id>/` with `plugin.yaml`, `README.md`, `CHANGELOG.md` and `decisions.md`, add its row here, and create its label.
