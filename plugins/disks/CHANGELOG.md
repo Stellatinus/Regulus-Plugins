@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-alpha.2
+
+- **S.M.A.R.T. health and metrics** via `inventory.disk_health`: shows S.M.A.R.T. health verdict and metrics on each disk card and in the section pill.
+- **Virtual disk marker** and section renamed to **Disks** / **Dischi**, with section counts shown as pills.
+- **Identity explanation tooltip**: moved behind an `[i]` button on each card.
+- **Manifest i18n**: bilingual EN/IT manifest and permission descriptions.
+
 ## 0.2.0-alpha.1
 
 The tab is rebuilt to look as the maintainer's design v3.2 draws the Disks part

@@ -5,32 +5,31 @@ description:
   en: Push notifications to an ntfy server via notify.channel@1.
   it: Notifiche push verso un server ntfy tramite notify.channel@1.
 api: 1
-requires: ">=0.8.0-beta.4"
+requires: ">=0.9.0-beta.1"
 provides:
   - notify.channel@1
 components:
   hub:
     command: bin/ntfy
-# Accepted once tools/regulus-version includes Regulus#718:
-# notify_channel:
-#   kind: ntfy
-#   fields:
-#     - name: server
-#       type: url
-#       required: true
-#       label: {en: "Server URL", it: "Indirizzo server"}
-#     - name: topic
-#       type: secret
-#       secret: true
-#       required: true
-#       label: {en: "Topic", it: "Topic"}
-#     - name: token
-#       type: secret
-#       secret: true
-#       label: {en: "Access token", it: "Token di accesso"}
-#     - name: minimal
-#       type: bool
-#       label: {en: "Minimal content", it: "Contenuto minimo"}
-#     - name: allow_http
-#       type: bool
-#       label: {en: "Allow plain HTTP", it: "Consenti HTTP in chiaro"}
+notify_channel:
+  kind: ntfy
+  fields:
+    - name: server
+      type: url
+      required: true
+      label: {en: "Server URL", it: "Indirizzo server"}
+    - name: topic
+      type: secret
+      secret: true
+      required: true
+      label: {en: "Topic", it: "Topic"}
+    - name: token
+      type: secret
+      secret: true
+      label: {en: "Access token", it: "Token di accesso"}
+    - name: minimal
+      type: bool
+      label: {en: "Minimal content", it: "Contenuto minimo"}
+    - name: allow_http
+      type: bool
+      label: {en: "Allow plain HTTP", it: "Consenti HTTP in chiaro"}
