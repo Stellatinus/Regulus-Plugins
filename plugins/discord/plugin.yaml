@@ -5,24 +5,23 @@ description:
   en: Push notifications to a Discord channel via webhook (notify.channel@1).
   it: Notifiche push verso un canale Discord tramite webhook (notify.channel@1).
 api: 1
-requires: ">=0.8.0-beta.4"
+requires: ">=0.9.0-beta.1"
 provides:
   - notify.channel@1
 components:
   hub:
     command: bin/discord
-# Accepted once tools/regulus-version includes Regulus#718:
-# notify_channel:
-#   kind: discord
-#   fields:
-#     - name: webhook_url
-#       type: secret
-#       secret: true
-#       required: true
-#       label: {en: "Webhook URL", it: "URL del webhook"}
-#     - name: username
-#       type: string
-#       label: {en: "Bot username", it: "Nome utente bot"}
-#     - name: minimal
-#       type: bool
-#       label: {en: "Minimal content", it: "Contenuto minimo"}
+notify_channel:
+  kind: discord
+  fields:
+    - name: webhook_url
+      type: secret
+      secret: true
+      required: true
+      label: {en: "Webhook URL", it: "URL del webhook"}
+    - name: username
+      type: string
+      label: {en: "Bot username", it: "Nome utente bot"}
+    - name: minimal
+      type: bool
+      label: {en: "Minimal content", it: "Contenuto minimo"}
